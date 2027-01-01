@@ -17,6 +17,12 @@ import {
   getDayDiff,
   roundCurrency,
 } from './formatters';
+import {
+  categorizeTransaction,
+  detectDuplicateCharges,
+  detectRecurringBills,
+  extractMerchantName,
+} from './categorizer';
 
 export const DEFAULT_SELF_TRANSFER_KEYWORDS: string[] = [
   'self transfer',
@@ -281,8 +287,8 @@ export function classifyTransactions(
     }
   }
 
-  // 3. Finalize classification with manual overrides
-  return transactions.map((txn) => {
+  // 3. Finalize classification with manual overrides, category & merchant
+  const classified: ClassifiedTransaction[] = transactions.map((txn) => {
     const entry = getEntry(txn.id);
     const autoDetectedSelfTransfer = entry.matchTypes.size > 0;
     const override = manualOverrides[txn.id];
@@ -308,10 +314,14 @@ export function classifyTransactions(
     }
 
     const defaultStatus = txn.credit > txn.debit ? 'income' : 'expense';
+    const merchant = extractMerchantName(txn.description);
+    const category = categorizeTransaction(txn.description);
 
     return {
       ...txn,
       status: isSelfTransfer ? 'self-transfer' : defaultStatus,
+      category,
+      merchant,
       autoDetectedSelfTransfer,
       matchTypes,
       matchReasons,
@@ -321,6 +331,36 @@ export function classifyTransactions(
       mirrorDayDiff: entry.mirrorDayDiff,
       isManualOverride,
       manualOverride: override,
+      isPotentialDuplicate: false,
+      isRecurring: false,
+    };
+  });
+
+  // 4. Mark potential duplicate charges (same merchant + exact amount within 24h)
+  const dupAlerts = detectDuplicateCharges(classified);
+  const dupPartnerMap = new Map<string, string>();
+  for (const alert of dupAlerts) {
+    dupPartnerMap.set(alert.txnIdA, alert.txnIdB);
+    dupPartnerMap.set(alert.txnIdB, alert.txnIdA);
+  }
+
+  // 5. Mark recurring bills & subscriptions
+  const recurringBills = detectRecurringBills(classified);
+  const recurringMerchants = new Set(
+    recurringBills.map((r) => r.merchant.toLowerCase()),
+  );
+
+  return classified.map((txn) => {
+    const partnerId = dupPartnerMap.get(txn.id);
+    const isRecurring =
+      txn.status === 'expense' &&
+      recurringMerchants.has(txn.merchant.toLowerCase());
+    if (!partnerId && !isRecurring) return txn;
+    return {
+      ...txn,
+      isPotentialDuplicate: Boolean(partnerId),
+      duplicatePartnerId: partnerId,
+      isRecurring,
     };
   });
 }

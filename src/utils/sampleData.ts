@@ -221,6 +221,7 @@ const PHONEPE_SEED: SeedEntry[] = [
   { date: '2026-12-18', description: 'Paid to IndianOil Fuel', debit: 2450 },
   { date: '2026-12-22', description: 'Paid to Uber Airport Drop', debit: 980 },
   { date: '2026-12-29', description: 'Paid to Third Wave Coffee', debit: 460 },
+  { date: '2026-12-29', description: 'Paid to Third Wave Coffee', debit: 460 }, // accidental duplicate charge demo
 
   // Jan 2027
   { date: '2027-01-01', description: 'Wallet Load from HDFC Bank XX4821', credit: 3000 },

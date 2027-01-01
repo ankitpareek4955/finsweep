@@ -84,8 +84,24 @@ export type MatchType =
 
 export type ManualOverrideValue = 'include' | 'self-transfer';
 
+export type SpendingCategory =
+  | 'Food & Dining'
+  | 'Travel & Fuel'
+  | 'Shopping'
+  | 'Bills & Recharge'
+  | 'Subscriptions'
+  | 'Rent & Housing'
+  | 'Investments'
+  | 'Health & Fitness'
+  | 'Transfers to Friends'
+  | 'Other';
+
+export type AppView = 'home' | 'statements' | 'ledger' | 'analytics' | 'rules';
+
 export interface ClassifiedTransaction extends RawTransaction {
   status: TransactionStatus;
+  category: SpendingCategory;
+  merchant: string;
   autoDetectedSelfTransfer: boolean;
   matchTypes: MatchType[];
   matchReasons: string[];
@@ -95,6 +111,9 @@ export interface ClassifiedTransaction extends RawTransaction {
   mirrorDayDiff?: number;
   isManualOverride: boolean;
   manualOverride?: ManualOverrideValue;
+  isPotentialDuplicate: boolean;
+  duplicatePartnerId?: string;
+  isRecurring: boolean;
 }
 
 export interface SelfTransferProfile {
@@ -157,4 +176,74 @@ export interface ParseFileResult {
     sheetNames: string[];
     tables: Record<number, RawTableData>;
   };
+}
+
+export interface DuplicateAlert {
+  id: string;
+  merchant: string;
+  amount: number;
+  dateA: string;
+  dateB: string;
+  txnIdA: string;
+  txnIdB: string;
+  sourceA: AccountSource;
+  sourceB: AccountSource;
+  dayDiff: number;
+}
+
+export interface RecurringBill {
+  merchant: string;
+  category: SpendingCategory;
+  averageAmount: number;
+  occurrences: number;
+  monthsCount: number;
+  lastDate: string;
+  nextExpectedDate: string;
+  source: AccountSource;
+}
+
+export interface MerchantSummary {
+  merchant: string;
+  category: SpendingCategory;
+  amount: number;
+  count: number;
+  sharePct: number;
+  trendPct: number | null; // vs first half of active window
+}
+
+export interface CategorySummary {
+  category: SpendingCategory;
+  amount: number;
+  count: number;
+  sharePct: number;
+  color: string;
+}
+
+export interface CashflowMetrics {
+  savingsRate: number | null;
+  dailyAverageSpend: number;
+  spanDays: number;
+  highestSpendDay: {
+    date: string;
+    amount: number;
+    topMerchant: string;
+  } | null;
+}
+
+export interface SparklinePoint {
+  label: string;
+  value: number;
+}
+
+export interface AccountCardSummary {
+  key: AccountSource | 'all';
+  label: string;
+  fileCount: number;
+  txnCount: number;
+  credit: number;
+  debit: number;
+  net: number;
+  transferCount: number;
+  changePct: number | null; // vs previous equal-length period
+  sparkline: SparklinePoint[];
 }
