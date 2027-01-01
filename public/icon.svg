@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="FinSweep App Icon">
+  <!-- Matte dark rounded-square tile -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="#141416" />
+  <rect x="10" y="10" width="492" height="492" rx="104" fill="none" stroke="#26262A" stroke-width="6" />
+
+  <!-- Three crisp tap/snap action lines on top-left -->
+  <g stroke="#A3F055" stroke-width="15" stroke-linecap="round">
+    <line x1="126" y1="120" x2="152" y2="150" />
+    <line x1="168" y1="96" x2="178" y2="132" />
+    <line x1="208" y1="112" x2="196" y2="146" />
+  </g>
+
+  <!-- Minimalist tapping hand silhouette (crisp white outline + warm soft fill) -->
+  <g stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    <path
+      d="M142 362 L120 302 C110 276 116 254 134 248 C148 243 160 254 166 268 L194 188 C200 170 218 164 232 170 C246 176 250 194 243 210 L214 276 L218 282 C228 272 246 276 248 292 L248 336 C248 366 226 392 196 398 L168 402 C154 390 146 376 142 362 Z"
+      fill="#1E1E22"
+    />
+  </g>
+
+  <!-- Minimalist bold-outlined smartphone -->
+  <rect
+    x="248"
+    y="84"
+    width="176"
+    height="344"
+    rx="30"
+    fill="#0B0B0C"
+    stroke="#FFFFFF"
+    stroke-width="16"
+  />
+  <!-- Phone top notch -->
+  <path
+    d="M298 84 H374 V102 C374 114 364 122 352 122 H320 C308 122 298 114 298 102 Z"
+    fill="#26262A"
+    stroke="#FFFFFF"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+
+  <!-- Crisp INR Rupee symbol (₹) inside phone screen -->
+  <g
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="16"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <line x1="306" y1="168" x2="366" y2="168" />
+    <line x1="306" y1="196" x2="366" y2="196" />
+    <path d="M322 168 H338 C354 168 358 182 354 196 C350 212 334 218 312 218 L354 260" />
+  </g>
+
+  <!-- Soft lime-green checkmark circle at bottom of phone -->
+  <circle
+    cx="336"
+    cy="340"
+    r="48"
+    fill="#A3F055"
+    fill-opacity="0.22"
+    stroke="#A3F055"
+    stroke-width="14"
+  />
+  <path
+    d="M315 340 L330 356 L359 324"
+    fill="none"
+    stroke="#A3F055"
+    stroke-width="15"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

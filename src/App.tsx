@@ -63,7 +63,6 @@ import { DashboardHome } from './components/DashboardHome';
 import { DashboardKPIs } from './components/DashboardKPIs';
 import { LinkPayView, type NewLinkedPaymentInput } from './components/LinkPayView';
 import { MobileShell } from './components/MobileShell';
-import type { MobileTheme } from './components/MobileViews';
 import { PayeeDrawer } from './components/PayeeDrawer';
 import { PayeesView } from './components/PayeesView';
 import { PrintReport } from './components/PrintReport';
@@ -74,7 +73,6 @@ import { TransactionTable } from './components/TransactionTable';
 import { UploadZone } from './components/UploadZone';
 
 const ACTIVE_DESK_KEY = 'finsweep_active_desk';
-const MOBILE_THEME_KEY = 'finsweep_mobile_theme';
 const DESK_STORAGE_KEYS: Record<DeskMode, { data: string; profile: string }> = {
   real: { data: 'finsweep_real_data_v1', profile: 'finsweep_real_profile_v1' },
   demo: { data: 'finsweep_demo_data_v1', profile: 'finsweep_demo_profile_v1' },
@@ -259,13 +257,6 @@ export function App() {
   });
 
   const [activeView, setActiveView] = useState<AppView>('home');
-  const [mobileTheme, setMobileTheme] = useState<MobileTheme>(() => {
-    try {
-      return localStorage.getItem(MOBILE_THEME_KEY) === 'dark' ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
-  });
   const [isParsing, setIsParsing] = useState(false);
   const [excludeSelfTransfers, setExcludeSelfTransfers] = useState(true);
 
@@ -410,15 +401,6 @@ export function App() {
   const { files, rawTransactions, manualOverrides, profile } = activeDesk;
   const sheetsByFileId = sheetsByDesk[deskMode];
   const mapperFileId = mapperQueue[0] ?? null;
-
-  useEffect(() => {
-    document.documentElement.dataset.mobileTheme = mobileTheme;
-    try {
-      localStorage.setItem(MOBILE_THEME_KEY, mobileTheme);
-    } catch {
-      // ignore
-    }
-  }, [mobileTheme]);
 
   useEffect(() => {
     try {
@@ -789,13 +771,9 @@ export function App() {
   const storageBytes = storageBytesByDesk[deskMode];
 
   return (
-    <div className="min-h-screen md:bg-[#0B0B0C] md:text-white">
-      {/* Native Groww-Inspired Mobile Shell (< md, locked max-w-md, zero horizontal overflow) */}
+    <div className="min-h-screen bg-[#0B0B0C] text-white">
+      {/* Ultra-Matte Black CHECK BOX Mobile Shell (< md, locked max-w-md, zero horizontal overflow) */}
       <MobileShell
-        mobileTheme={mobileTheme}
-        onToggleMobileTheme={() =>
-          setMobileTheme((t) => (t === 'light' ? 'dark' : 'light'))
-        }
         activeView={activeView}
         onSelectView={setActiveView}
         deskMode={deskMode}
@@ -805,6 +783,7 @@ export function App() {
         isParsing={isParsing}
         stats={kpiStats}
         monthlySeries={monthlySeries}
+        accountBreakdown={accountBreakdown}
         categorySummaries={categorySummaries}
         cashflowMetrics={cashflowMetrics}
         recurringBills={recurringBills}
@@ -813,6 +792,7 @@ export function App() {
         classifiedAll={classifiedAll}
         payees={payees}
         allPayees={allPayees}
+        activeDateRange={activeDateRange}
         selectedSources={selectedSources}
         onSelectAccount={handleSelectSingleAccount}
         excludeSelfTransfers={excludeSelfTransfers}
@@ -1249,7 +1229,6 @@ export function App() {
       {activePayee && (
         <PayeeDrawer
           payee={activePayee}
-          mobileTheme={mobileTheme}
           onClose={() => setActivePayeeKey(null)}
           onRecordPayment={(prefill) => {
             setActivePayeeKey(null);

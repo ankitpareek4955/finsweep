@@ -17,6 +17,7 @@ import type {
   SelfTransferProfile,
 } from '../types';
 import { formatDisplayDate, formatINR } from '../utils/formatters';
+import { AppLogo } from './AppLogo';
 
 interface TopBarProps {
   activeView: AppView;
@@ -93,16 +94,14 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="no-print sticky top-0 z-30 border-b border-[#1D1D21] bg-[#0B0B0C]">
       <div className="mx-auto flex max-w-[1460px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-        {/* Left: Circular White Logo Badge (FS) + FINSWEEP Wordmark */}
+        {/* Left: Custom FinSweep App Icon + FINSWEEP Wordmark */}
         <button
           type="button"
           onClick={onGoHome}
           className="flex items-center gap-2.5 focus:outline-none"
           aria-label="FinSweep Home"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-xs font-black tracking-tight text-[#0B0B0C]">
-            FS
-          </span>
+          <AppLogo size={36} className="rounded-[9px]" />
           <span className="font-display text-lg tracking-wider text-white">
             FINSWEEP
           </span>

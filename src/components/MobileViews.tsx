@@ -59,127 +59,39 @@ import {
 import { exportTransactionsToCsv } from '../utils/parsers';
 import { SAMPLE_SMS_EXAMPLES, parseSmsNotification } from '../utils/smsParser';
 import type { NewLinkedPaymentInput } from './LinkPayView';
-
-export type MobileTheme = 'light' | 'dark';
-
-export interface MobilePalette {
-  bg: string;
-  surface: string;
-  border: string;
-  divide: string;
-  text: string;
-  muted: string;
-  inputBg: string;
-  pillIdle: string;
-  isDark: boolean;
-}
-
-export function getMobilePalette(theme: MobileTheme): MobilePalette {
-  if (theme === 'dark') {
-    return {
-      bg: 'bg-[#0F1115]',
-      surface: 'bg-[#181B22]',
-      border: 'border-[#242934]',
-      divide: 'divide-[#242934]',
-      text: 'text-[#F1F5F9]',
-      muted: 'text-[#8B92A5]',
-      inputBg: 'bg-[#181B22]',
-      pillIdle: 'border-[#2B313E] bg-[#181B22] text-[#9BA3B4]',
-      isDark: true,
-    };
-  }
-  return {
-    bg: 'bg-white',
-    surface: 'bg-[#F5F6F8]',
-    border: 'border-[#ECEEF2]',
-    divide: 'divide-[#ECEEF2]',
-    text: 'text-[#1E2022]',
-    muted: 'text-[#7C7E8C]',
-    inputBg: 'bg-[#F5F6F8]',
-    pillIdle: 'border-[#E5E7EB] bg-white text-[#525866]',
-    isDark: false,
-  };
-}
-
-const PASTEL_LIGHT = [
-  { bg: '#E6F7F2', fg: '#008764' },
-  { bg: '#FDEEEB', fg: '#C83E24' },
-  { bg: '#EEF2FF', fg: '#4338CA' },
-  { bg: '#FFF6E5', fg: '#B45309' },
-  { bg: '#F3E8FF', fg: '#6B21A8' },
-  { bg: '#E0F2FE', fg: '#0369A1' },
-];
-
-const PASTEL_DARK = [
-  { bg: '#0D2E25', fg: '#2DD4A7' },
-  { bg: '#321B17', fg: '#F48269' },
-  { bg: '#1D223A', fg: '#93A5FF' },
-  { bg: '#2F2513', fg: '#FBBF24' },
-  { bg: '#281B36', fg: '#C084FC' },
-  { bg: '#132836', fg: '#38BDF8' },
-];
-
-export const MobilePayeeIcon: React.FC<{
-  payee: PayeeSummary;
-  isDark: boolean;
-}> = ({ payee, isDark }) => {
-  let hash = 0;
-  for (let i = 0; i < payee.name.length; i++) {
-    hash = (hash * 31 + payee.name.charCodeAt(i)) | 0;
-  }
-  const palette = isDark ? PASTEL_DARK : PASTEL_LIGHT;
-  const tone = palette[Math.abs(hash) % palette.length]!;
-  return (
-    <span
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-      style={{ backgroundColor: tone.bg, color: tone.fg }}
-      aria-hidden="true"
-    >
-      {payee.emoji ? (
-        <span className="text-[15px] leading-none">{payee.emoji}</span>
-      ) : (
-        <span>{payee.initials}</span>
-      )}
-    </span>
-  );
-};
+import { PayeeAvatar } from './PayeesView';
 
 export const MobilePayeeRow: React.FC<{
   payee: PayeeSummary;
-  pal: MobilePalette;
   onSelect: () => void;
   onQuickPay: () => void;
-}> = ({ payee, pal, onSelect, onQuickPay }) => {
+}> = ({ payee, onSelect, onQuickPay }) => {
   const isPositive = payee.netBalance > 0.01;
   const isSettled = Math.abs(payee.netBalance) <= 0.01;
-  const primarySource = payee.sources[0]
-    ? ACCOUNT_SOURCE_SHORT[payee.sources[0]]
-    : 'UPI';
+  const primarySource = payee.sources[0] ? ACCOUNT_SOURCE_SHORT[payee.sources[0]] : 'UPI';
 
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div className="flex items-center gap-3 px-3.5 py-3">
       <button
         type="button"
         onClick={onSelect}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <MobilePayeeIcon payee={payee} isDark={pal.isDark} />
+        <PayeeAvatar payee={payee} size="sm" />
         <div className="min-w-0 flex-1">
-          <p className={`truncate text-[14px] font-semibold ${pal.text}`}>
-            {payee.name}
-          </p>
-          <p className={`truncate text-[12px] ${pal.muted}`}>
+          <p className="truncate text-[13px] font-bold text-white">{payee.name}</p>
+          <p className="truncate text-[11px] text-[#8E8E93]">
             {payee.txnCount} txn{payee.txnCount === 1 ? '' : 's'} · {primarySource}
           </p>
         </div>
         <div className="shrink-0 text-right">
           <p
-            className={`font-money text-[13px] font-semibold ${
+            className={`font-money text-[13px] font-bold ${
               isSettled
-                ? pal.muted
+                ? 'text-[#8E8E93]'
                 : isPositive
-                  ? 'text-[#00B386]'
-                  : 'text-[#EB5B3C]'
+                  ? 'text-[#A3F055]'
+                  : 'text-[#FF9F2E]'
             }`}
           >
             {isSettled
@@ -188,7 +100,7 @@ export const MobilePayeeRow: React.FC<{
                 ? `+${formatINR(payee.netBalance, false)}`
                 : `−${formatINR(Math.abs(payee.netBalance), false)}`}
           </p>
-          <p className={`text-[10px] ${pal.muted}`}>{payee.balanceLabel}</p>
+          <p className="text-[10px] text-[#8E8E93]">{payee.balanceLabel}</p>
         </div>
       </button>
 
@@ -196,8 +108,7 @@ export const MobilePayeeRow: React.FC<{
         type="button"
         onClick={onQuickPay}
         aria-label={`Record payment to ${payee.name}`}
-        title={`Record payment to ${payee.name}`}
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition active:scale-95 ${pal.border} ${pal.surface} ${pal.muted} hover:border-[#00B386] hover:text-[#00B386]`}
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#2C2C32] bg-[#1A1A1D] text-[#8E8E93] transition hover:border-[#A3F055] hover:text-[#A3F055]"
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
@@ -208,39 +119,38 @@ export const MobilePayeeRow: React.FC<{
 /* ---------------- Mobile Payees Tab ---------------- */
 export const MobilePayeesTab: React.FC<{
   payees: PayeeSummary[];
-  pal: MobilePalette;
   onSelectPayee: (key: string) => void;
   onQuickPay: (prefill: QuickPayPrefill) => void;
-}> = ({ payees, pal, onSelectPayee, onQuickPay }) => {
+}> = ({ payees, onSelectPayee, onQuickPay }) => {
   const [filter, setFilter] = useState<'all' | 'people' | 'merchants' | 'gave' | 'got'>('all');
 
-  const list = useMemo(() => {
-    return payees.filter((p) => {
-      if (filter === 'people') return p.isPerson;
-      if (filter === 'merchants') return !p.isPerson;
-      if (filter === 'gave') return p.balanceLabel === 'You Gave';
-      if (filter === 'got') return p.balanceLabel === 'You Got';
-      return true;
-    });
-  }, [payees, filter]);
+  const list = useMemo(
+    () =>
+      payees.filter((p) => {
+        if (filter === 'people') return p.isPerson;
+        if (filter === 'merchants') return !p.isPerson;
+        if (filter === 'gave') return p.balanceLabel === 'You Gave';
+        if (filter === 'got') return p.balanceLabel === 'You Got';
+        return true;
+      }),
+    [payees, filter],
+  );
 
   return (
-    <div className="pb-4">
-      <div className="flex items-center justify-between px-4 pt-4 pb-2">
-        <h2 className={`text-[15px] font-bold ${pal.text}`}>
-          All Payees ({list.length})
-        </h2>
+    <div className="space-y-3 px-4 py-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-lg text-white">PAYEES ({list.length})</h2>
         <button
           type="button"
           onClick={() => onQuickPay({ type: 'debit' })}
-          className="inline-flex items-center gap-1 rounded-full bg-[#00B386] px-3 py-1 text-[11px] font-semibold text-white"
+          className="inline-flex items-center gap-1 rounded-full bg-[#A3F055] px-3 py-1 text-[11px] font-bold text-[#0B0B0C]"
         >
           <Plus className="h-3 w-3" />
           Add
         </button>
       </div>
 
-      <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-3">
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
         {(
           [
             { id: 'all', label: 'All' },
@@ -254,10 +164,10 @@ export const MobilePayeesTab: React.FC<{
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+            className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold ${
               filter === f.id
-                ? 'border-[#00B386] bg-[#00B386]/10 text-[#00B386]'
-                : pal.pillIdle
+                ? 'border-[#A3F055] bg-[#A3F055]/12 text-[#A3F055]'
+                : 'border-[#26262A] bg-[#141416] text-[#8E8E93]'
             }`}
           >
             {f.label}
@@ -266,16 +176,15 @@ export const MobilePayeesTab: React.FC<{
       </div>
 
       {list.length === 0 ? (
-        <p className={`px-4 py-12 text-center text-xs ${pal.muted}`}>
-          No payees yet. Import a statement or log a payment.
+        <p className="rounded-2xl border border-[#222226] bg-[#141416] py-12 text-center text-xs text-[#8E8E93]">
+          No payees yet. Upload a statement or log a payment.
         </p>
       ) : (
-        <div className={`border-y ${pal.border} divide-y ${pal.divide}`}>
+        <div className="overflow-hidden rounded-2xl border border-[#222226] bg-[#141416] divide-y divide-[#1F1F24]">
           {list.map((p) => (
             <MobilePayeeRow
               key={p.key}
               payee={p}
-              pal={pal}
               onSelect={() => onSelectPayee(p.key)}
               onQuickPay={() =>
                 onQuickPay({
@@ -297,7 +206,6 @@ export const MobilePayeesTab: React.FC<{
 /* ---------------- Mobile Link Pay Tab ---------------- */
 export const MobileLinkPayTab: React.FC<{
   deskMode: DeskMode;
-  pal: MobilePalette;
   existingPayees: PayeeSummary[];
   prefill: QuickPayPrefill | null;
   onClearPrefill: () => void;
@@ -305,7 +213,6 @@ export const MobileLinkPayTab: React.FC<{
   onOpenPayee: (payeeName: string) => void;
 }> = ({
   deskMode,
-  pal,
   existingPayees,
   prefill,
   onClearPrefill,
@@ -381,30 +288,30 @@ export const MobileLinkPayTab: React.FC<{
   };
 
   return (
-    <div className="space-y-4 px-4 py-4">
-      {/* Live Auto-Detect Status Card */}
-      <div className={`rounded-xl border p-3 ${pal.border} ${pal.surface}`}>
+    <div className="space-y-3.5 px-4 py-4">
+      {/* Live Auto-Detect Status */}
+      <div className="rounded-2xl border border-[#222226] bg-[#141416] p-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Radio
               className={`h-4 w-4 shrink-0 ${
                 autoStatus.isNative && !autoStatus.granted
-                  ? 'text-[#EB5B3C]'
-                  : 'text-[#00B386]'
+                  ? 'text-[#FF9F2E]'
+                  : 'text-[#A3F055]'
               }`}
             />
             <div className="min-w-0">
-              <p className={`truncate text-xs font-semibold ${pal.text}`}>
+              <p className="truncate text-xs font-bold text-white">
                 {autoStatus.isNative
                   ? autoStatus.granted
                     ? 'Android Listener Active'
-                    : 'Enable Notification Access'
-                  : 'URL Auto-Log Ready'}
+                    : 'Permission Required'
+                  : 'Webhook / ?autoLog= Ready'}
               </p>
-              <p className={`truncate text-[11px] ${pal.muted}`}>
+              <p className="truncate text-[11px] text-[#8E8E93]">
                 {autoStatus.isNative
-                  ? 'Capturing PhonePe, GPay, Slice & SMS'
-                  : 'MacroDroid / Tasker ?autoLog= webhook'}
+                  ? 'PhonePe, GPay, Slice & SMS'
+                  : 'MacroDroid / Tasker URL mode'}
               </p>
             </div>
           </div>
@@ -414,7 +321,7 @@ export const MobileLinkPayTab: React.FC<{
               <button
                 type="button"
                 onClick={() => openNotificationAccessSettings()}
-                className="inline-flex items-center gap-1 rounded-full bg-[#00B386] px-2.5 py-1 text-[10px] font-semibold text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-[#A3F055] px-3 py-1 text-[10px] font-bold text-[#0B0B0C]"
               >
                 <Settings className="h-3 w-3" />
                 Allow
@@ -422,7 +329,7 @@ export const MobileLinkPayTab: React.FC<{
               <button
                 type="button"
                 onClick={refreshStatus}
-                className={`rounded-full border p-1 ${pal.border} ${pal.muted}`}
+                className="rounded-full border border-[#2C2C32] p-1 text-[#8E8E93]"
                 aria-label="Refresh status"
               >
                 <RefreshCw className="h-3 w-3" />
@@ -432,7 +339,7 @@ export const MobileLinkPayTab: React.FC<{
             <button
               type="button"
               onClick={() => setGuideOpen((v) => !v)}
-              className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${pal.border} ${pal.text}`}
+              className="shrink-0 rounded-full border border-[#2C2C32] bg-[#1A1A1D] px-3 py-1 text-[10px] font-semibold text-white"
             >
               {guideOpen ? 'Hide' : 'Guide'}
             </button>
@@ -440,9 +347,9 @@ export const MobileLinkPayTab: React.FC<{
         </div>
 
         {!autoStatus.isNative && guideOpen && (
-          <div className={`mt-3 space-y-2 border-t pt-2.5 text-[11px] ${pal.border} ${pal.muted}`}>
-            <div className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${pal.border} ${pal.bg}`}>
-              <code className="min-w-0 flex-1 break-all text-[10px] text-[#00B386]">
+          <div className="mt-3 space-y-2 border-t border-[#222226] pt-3 text-[11px] text-[#8E8E93]">
+            <div className="flex items-center gap-2 rounded-xl border border-[#26262A] bg-[#0B0B0C] px-3 py-2">
+              <code className="min-w-0 flex-1 break-all text-[10px] text-[#A3F055]">
                 {webhookUrl}
               </code>
               <button
@@ -452,43 +359,35 @@ export const MobileLinkPayTab: React.FC<{
                   setCopied(true);
                   window.setTimeout(() => setCopied(false), 1200);
                 }}
-                className="shrink-0 p-1"
+                className="shrink-0 text-white"
                 aria-label="Copy URL"
               >
-                {copied ? (
-                  <Check className="h-3.5 w-3.5 text-[#00B386]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
+                {copied ? <Check className="h-3.5 w-3.5 text-[#A3F055]" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </div>
             <p>
-              Set MacroDroid/Tasker to open this URL on PhonePe, GPay, Slice, or bank SMS
-              notifications. Auto-saves to <strong>Real Desk</strong>.
+              Trigger on PhonePe/GPay/Slice/SMS notification → Open URL with encoded text.
+              Saves directly into <strong className="text-white">Real Desk</strong>.
             </p>
           </div>
         )}
       </div>
 
       {toast && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#00B386]/40 bg-[#00B386]/10 px-3 py-2 text-xs font-medium text-[#00B386]">
-          <span className="inline-flex items-center gap-1.5 truncate">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#A3F055]/40 bg-[#141416] px-3.5 py-2.5 text-xs font-semibold text-[#A3F055]">
+          <span className="inline-flex min-w-0 items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            {toast}
+            <span className="truncate">{toast}</span>
           </span>
           {payeeName && (
-            <button
-              type="button"
-              onClick={() => onOpenPayee(payeeName)}
-              className="shrink-0 underline"
-            >
+            <button type="button" onClick={() => onOpenPayee(payeeName)} className="underline">
               View
             </button>
           )}
         </div>
       )}
 
-      {/* Instant Payment Entry Form */}
+      {/* Instant Payment Entry */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -504,18 +403,18 @@ export const MobileLinkPayTab: React.FC<{
             note: note.trim() || undefined,
           });
         }}
-        className={`space-y-3 rounded-xl border p-4 ${pal.border}`}
+        className="space-y-3 rounded-2xl border border-[#222226] bg-[#141416] p-4"
       >
         <div className="flex items-center justify-between">
-          <h3 className={`text-[13px] font-bold ${pal.text}`}>
-            Instant Entry ({deskMode === 'real' ? 'Real' : 'Demo'})
+          <h3 className="font-display text-sm tracking-wider text-white">
+            INSTANT ENTRY ({deskMode === 'real' ? 'REAL' : 'DEMO'})
           </h3>
-          <div className={`grid grid-cols-2 rounded-full p-0.5 text-[11px] font-semibold ${pal.surface}`}>
+          <div className="grid grid-cols-2 rounded-full bg-[#0B0B0C] p-0.5 text-[10px] font-bold">
             <button
               type="button"
               onClick={() => setType('debit')}
               className={`rounded-full px-3 py-1 transition ${
-                type === 'debit' ? 'bg-[#EB5B3C] text-white' : pal.muted
+                type === 'debit' ? 'bg-[#FF9F2E] text-[#0B0B0C]' : 'text-[#8E8E93]'
               }`}
             >
               Paid
@@ -524,7 +423,7 @@ export const MobileLinkPayTab: React.FC<{
               type="button"
               onClick={() => setType('credit')}
               className={`rounded-full px-3 py-1 transition ${
-                type === 'credit' ? 'bg-[#00B386] text-white' : pal.muted
+                type === 'credit' ? 'bg-[#A3F055] text-[#0B0B0C]' : 'text-[#8E8E93]'
               }`}
             >
               Recv
@@ -541,13 +440,13 @@ export const MobileLinkPayTab: React.FC<{
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="₹ Amount"
-            className={`font-money w-full rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-[#00B386] ${pal.border} ${pal.inputBg} ${pal.text}`}
+            className="font-money w-full rounded-xl border border-[#26262A] bg-[#0B0B0C] px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-[#A3F055]"
           />
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className={`font-money w-full rounded-xl border px-2.5 py-2.5 text-xs outline-none focus:border-[#00B386] ${pal.border} ${pal.inputBg} ${pal.text}`}
+            className="font-money w-full rounded-xl border border-[#26262A] bg-[#0B0B0C] px-2.5 py-2.5 text-xs text-white outline-none focus:border-[#A3F055]"
           />
         </div>
 
@@ -558,7 +457,7 @@ export const MobileLinkPayTab: React.FC<{
           value={payeeName}
           onChange={(e) => setPayeeName(e.target.value)}
           placeholder="Payee Name / Merchant"
-          className={`w-full rounded-xl border px-3 py-2.5 text-xs outline-none focus:border-[#00B386] ${pal.border} ${pal.inputBg} ${pal.text}`}
+          className="w-full rounded-xl border border-[#26262A] bg-[#0B0B0C] px-3 py-2.5 text-xs text-white outline-none focus:border-[#A3F055]"
         />
         <datalist id="mobile-payees-list">
           {existingPayees.map((p) => (
@@ -571,17 +470,17 @@ export const MobileLinkPayTab: React.FC<{
           value={upiId}
           onChange={(e) => setUpiId(e.target.value)}
           placeholder="UPI ID (optional, e.g. name@ybl)"
-          className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00B386] ${pal.border} ${pal.inputBg} ${pal.text}`}
+          className="w-full rounded-xl border border-[#26262A] bg-[#0B0B0C] px-3 py-2 text-xs text-white outline-none focus:border-[#A3F055]"
         />
 
         <div className="grid grid-cols-2 gap-2.5">
           <select
             value={source}
             onChange={(e) => setSource(e.target.value as AccountSource)}
-            className={`w-full rounded-xl border px-2.5 py-2 text-xs outline-none ${pal.border} ${pal.inputBg} ${pal.text}`}
+            className="w-full rounded-xl border border-[#26262A] bg-[#0B0B0C] px-2.5 py-2 text-xs text-white outline-none"
           >
             {ACCOUNT_SOURCE_ORDER.map((src) => (
-              <option key={src} value={src}>
+              <option key={src} value={src} className="bg-[#141416]">
                 {ACCOUNT_SOURCE_SHORT[src]}
               </option>
             ))}
@@ -592,10 +491,10 @@ export const MobileLinkPayTab: React.FC<{
               setCategory(e.target.value as SpendingCategory);
               setCatTouched(true);
             }}
-            className={`w-full rounded-xl border px-2.5 py-2 text-xs outline-none ${pal.border} ${pal.inputBg} ${pal.text}`}
+            className="w-full rounded-xl border border-[#26262A] bg-[#0B0B0C] px-2.5 py-2 text-xs text-white outline-none"
           >
             {ALL_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
+              <option key={c} value={c} className="bg-[#141416]">
                 {c}
               </option>
             ))}
@@ -607,14 +506,14 @@ export const MobileLinkPayTab: React.FC<{
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note (optional)"
-          className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00B386] ${pal.border} ${pal.inputBg} ${pal.text}`}
+          className="w-full rounded-xl border border-[#26262A] bg-[#0B0B0C] px-3 py-2 text-xs text-white outline-none focus:border-[#A3F055]"
         />
 
         <div className="flex gap-2">
           <button
             type="submit"
             disabled={!valid}
-            className="flex-1 rounded-xl bg-[#00B386] py-2.5 text-xs font-bold text-white disabled:opacity-40"
+            className="flex-1 rounded-full bg-[#A3F055] py-2.5 text-xs font-bold text-[#0B0B0C] disabled:opacity-40"
           >
             Log Payment
           </button>
@@ -624,7 +523,7 @@ export const MobileLinkPayTab: React.FC<{
               onClick={() => {
                 window.location.href = upiLink;
               }}
-              className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2.5 text-xs font-semibold ${pal.border} ${pal.text}`}
+              className="inline-flex items-center gap-1 rounded-full bg-white px-4 py-2.5 text-xs font-bold text-[#0B0B0C]"
             >
               <Smartphone className="h-3.5 w-3.5" />
               UPI
@@ -635,17 +534,17 @@ export const MobileLinkPayTab: React.FC<{
       </form>
 
       {/* SMS Paste Parser */}
-      <div className={`space-y-2.5 rounded-xl border p-4 ${pal.border}`}>
+      <div className="space-y-2.5 rounded-2xl border border-[#222226] bg-[#141416] p-4">
         <div className="flex items-center gap-2">
-          <ClipboardPaste className="h-4 w-4 text-[#00B386]" />
-          <h3 className={`text-[13px] font-bold ${pal.text}`}>SMS / Alert Paste</h3>
+          <ClipboardPaste className="h-4 w-4 text-[#FF9F2E]" />
+          <h3 className="font-display text-sm tracking-wider text-white">SMS / ALERT PASTE</h3>
         </div>
         <textarea
           rows={2}
           value={smsText}
           onChange={(e) => setSmsText(e.target.value)}
           placeholder='Paste e.g. "Debited Rs 450 to VPA zomato@ybl"'
-          className={`w-full resize-none rounded-xl border p-2.5 text-xs outline-none focus:border-[#00B386] ${pal.border} ${pal.inputBg} ${pal.text}`}
+          className="w-full resize-none rounded-xl border border-[#26262A] bg-[#0B0B0C] p-3 text-xs text-white outline-none focus:border-[#FF9F2E]"
         />
         <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
           {SAMPLE_SMS_EXAMPLES.map((ex) => (
@@ -653,19 +552,17 @@ export const MobileLinkPayTab: React.FC<{
               key={ex.label}
               type="button"
               onClick={() => setSmsText(ex.text)}
-              className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-medium ${pal.pillIdle}`}
+              className="shrink-0 rounded-full border border-[#26262A] bg-[#1A1A1D] px-2.5 py-1 text-[10px] font-semibold text-[#C7C7CC]"
             >
               {ex.label}
             </button>
           ))}
         </div>
         {parsedSms && (
-          <div className={`flex items-center justify-between gap-2 rounded-xl p-2.5 text-xs ${pal.surface}`}>
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#0B0B0C] p-3 text-xs">
             <div className="min-w-0">
-              <p className={`truncate font-semibold ${pal.text}`}>
-                {parsedSms.payeeName}
-              </p>
-              <p className={`text-[10px] ${pal.muted}`}>
+              <p className="truncate font-bold text-white">{parsedSms.payeeName}</p>
+              <p className="text-[10px] text-[#8E8E93]">
                 {parsedSms.type.toUpperCase()} · {ACCOUNT_SOURCE_SHORT[parsedSms.source]} ·{' '}
                 {formatDisplayDate(parsedSms.date)}
               </p>
@@ -673,7 +570,7 @@ export const MobileLinkPayTab: React.FC<{
             <div className="flex items-center gap-2">
               <span
                 className={`font-money font-bold ${
-                  parsedSms.type === 'credit' ? 'text-[#00B386]' : 'text-[#EB5B3C]'
+                  parsedSms.type === 'credit' ? 'text-[#A3F055]' : 'text-[#FF9F2E]'
                 }`}
               >
                 {formatINR(parsedSms.amount, false)}
@@ -693,7 +590,7 @@ export const MobileLinkPayTab: React.FC<{
                   });
                   setSmsText('');
                 }}
-                className="rounded-full bg-[#00B386] px-2.5 py-1 text-[10px] font-bold text-white"
+                className="rounded-full bg-[#A3F055] px-3 py-1 text-[10px] font-bold text-[#0B0B0C]"
               >
                 Add
               </button>
@@ -709,7 +606,6 @@ export const MobileLinkPayTab: React.FC<{
 export const MobileStatementsTab: React.FC<{
   files: StatementFile[];
   isParsing: boolean;
-  pal: MobilePalette;
   onFilesSelected: (files: File[], overrideSource?: AccountSource) => void;
   onChangeFileSource: (fileId: string, source: AccountSource) => void;
   onRemoveFile: (fileId: string) => void;
@@ -718,7 +614,6 @@ export const MobileStatementsTab: React.FC<{
 }> = ({
   files,
   isParsing,
-  pal,
   onFilesSelected,
   onChangeFileSource,
   onRemoveFile,
@@ -728,13 +623,13 @@ export const MobileStatementsTab: React.FC<{
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="space-y-4 px-4 py-4">
+    <div className="space-y-3.5 px-4 py-4">
       <div
         onClick={() => inputRef.current?.click()}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => e.key === 'Enter' && inputRef.current?.click()}
-        className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center ${pal.border} ${pal.surface}`}
+        className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#2C2C32] bg-[#141416] px-4 py-8 text-center"
       >
         <input
           ref={inputRef}
@@ -749,47 +644,43 @@ export const MobileStatementsTab: React.FC<{
             }
           }}
         />
-        <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-[#00B386]/15 text-[#00B386]">
+        <span className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-[#A3F055] text-[#0B0B0C]">
           {isParsing ? (
             <Loader2 className="h-5 w-5 animate-spin" />
           ) : (
             <UploadCloud className="h-5 w-5" />
           )}
         </span>
-        <p className={`text-sm font-semibold ${pal.text}`}>
+        <p className="text-sm font-bold text-white">
           {isParsing ? 'Parsing locally…' : 'Tap to upload statements'}
         </p>
-        <p className={`mt-1 text-[11px] ${pal.muted}`}>
-          CSV, XLSX, XLS or PDF · 100% on-device
-        </p>
+        <p className="mt-1 text-[11px] text-[#8E8E93]">CSV, XLSX, XLS or PDF · 100% local</p>
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             onTryDemo();
           }}
-          className={`mt-3 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold ${pal.border} ${pal.bg} ${pal.text}`}
+          className="mt-3.5 rounded-full border border-[#2C2C32] bg-[#1A1A1D] px-4 py-1.5 text-[11px] font-semibold text-white"
         >
-          Switch to Demo Desk
+          Open Demo Desk
         </button>
       </div>
 
       {files.length > 0 && (
-        <div className={`overflow-hidden rounded-xl border divide-y ${pal.border} ${pal.divide}`}>
+        <div className="overflow-hidden rounded-2xl border border-[#222226] bg-[#141416] divide-y divide-[#1F1F24]">
           {files.map((file) => (
-            <div key={file.id} className="space-y-2 p-3">
+            <div key={file.id} className="space-y-2 p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   {file.fileType === 'pdf' ? (
-                    <FileText className="h-4 w-4 shrink-0 text-[#EB5B3C]" />
+                    <FileText className="h-4 w-4 shrink-0 text-[#FF9F2E]" />
                   ) : (
-                    <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#00B386]" />
+                    <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#A3F055]" />
                   )}
                   <div className="min-w-0">
-                    <p className={`truncate text-xs font-semibold ${pal.text}`}>
-                      {file.name}
-                    </p>
-                    <p className={`text-[10px] ${pal.muted}`}>
+                    <p className="truncate text-xs font-bold text-white">{file.name}</p>
+                    <p className="text-[10px] text-[#8E8E93]">
                       {file.fileType.toUpperCase()} · {formatFileSize(file.size)} ·{' '}
                       {file.transactionCount} txns
                     </p>
@@ -798,7 +689,7 @@ export const MobileStatementsTab: React.FC<{
                 <button
                   type="button"
                   onClick={() => onRemoveFile(file.id)}
-                  className={`p-1 ${pal.muted} hover:text-[#EB5B3C]`}
+                  className="p-1 text-[#8E8E93] hover:text-[#FF9F2E]"
                   aria-label={`Remove ${file.name}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -810,10 +701,10 @@ export const MobileStatementsTab: React.FC<{
                   onChange={(e) =>
                     onChangeFileSource(file.id, e.target.value as AccountSource)
                   }
-                  className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${pal.border} ${pal.surface} ${pal.text}`}
+                  className="rounded-full border border-[#26262A] bg-[#0B0B0C] px-2.5 py-1 text-[10px] font-semibold text-white"
                 >
                   {ACCOUNT_SOURCE_ORDER.map((src) => (
-                    <option key={src} value={src}>
+                    <option key={src} value={src} className="bg-[#141416]">
                       {ACCOUNT_SOURCE_LABELS[src]}
                     </option>
                   ))}
@@ -822,7 +713,7 @@ export const MobileStatementsTab: React.FC<{
                   <button
                     type="button"
                     onClick={() => onOpenMapper(file.id)}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#00B386]/12 px-2.5 py-1 text-[10px] font-semibold text-[#00B386]"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#A3F055]/15 px-2.5 py-1 text-[10px] font-bold text-[#A3F055]"
                   >
                     <Columns3 className="h-3 w-3" />
                     {file.status === 'needs-mapping' ? 'Map Columns' : 'Remap'}
@@ -840,14 +731,12 @@ export const MobileStatementsTab: React.FC<{
 /* ---------------- Mobile Ledger Tab ---------------- */
 export const MobileLedgerTab: React.FC<{
   transactions: ClassifiedTransaction[];
-  pal: MobilePalette;
   excludeSelfTransfers: boolean;
   onToggleExclude: (next: boolean) => void;
   onToggleRowTransfer: (txn: ClassifiedTransaction) => void;
   onPrintReport: () => void;
 }> = ({
   transactions,
-  pal,
   excludeSelfTransfers,
   onToggleExclude,
   onToggleRowTransfer,
@@ -867,16 +756,14 @@ export const MobileLedgerTab: React.FC<{
   }, [transactions, statusFilter]);
 
   return (
-    <div className="pb-4">
-      <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
-        <h2 className={`text-[15px] font-bold ${pal.text}`}>
-          Ledger ({filtered.length})
-        </h2>
+    <div className="space-y-3 px-4 py-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-display text-lg text-white">LEDGER ({filtered.length})</h2>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onPrintReport}
-            className={`rounded-full border p-1.5 ${pal.border} ${pal.text}`}
+            className="rounded-full border border-[#26262A] bg-[#141416] p-1.5 text-white"
             aria-label="Print report"
           >
             <Printer className="h-3.5 w-3.5" />
@@ -885,7 +772,7 @@ export const MobileLedgerTab: React.FC<{
             type="button"
             disabled={filtered.length === 0}
             onClick={() => exportTransactionsToCsv(filtered)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#00B386] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-full bg-[#A3F055] px-3 py-1 text-[11px] font-bold text-[#0B0B0C] disabled:opacity-40"
           >
             <Download className="h-3 w-3" />
             CSV
@@ -893,7 +780,7 @@ export const MobileLedgerTab: React.FC<{
         </div>
       </div>
 
-      <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-3">
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
         {(
           [
             { id: 'all', label: 'All' },
@@ -906,10 +793,10 @@ export const MobileLedgerTab: React.FC<{
             key={t.id}
             type="button"
             onClick={() => setStatusFilter(t.id)}
-            className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
+            className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold ${
               statusFilter === t.id
-                ? 'border-[#00B386] bg-[#00B386]/10 text-[#00B386]'
-                : pal.pillIdle
+                ? 'border-white bg-white text-[#0B0B0C]'
+                : 'border-[#26262A] bg-[#141416] text-[#8E8E93]'
             }`}
           >
             {t.label}
@@ -918,10 +805,10 @@ export const MobileLedgerTab: React.FC<{
         <button
           type="button"
           onClick={() => onToggleExclude(!excludeSelfTransfers)}
-          className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
+          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
             excludeSelfTransfers
-              ? 'border-[#00B386] bg-[#00B386]/10 text-[#00B386]'
-              : 'border-[#EB5B3C] bg-[#EB5B3C]/10 text-[#EB5B3C]'
+              ? 'bg-[#A3F055]/15 text-[#A3F055]'
+              : 'bg-[#FF9F2E]/15 text-[#FF9F2E]'
           }`}
         >
           {excludeSelfTransfers ? 'True Mode' : 'Raw Mode'}
@@ -929,38 +816,38 @@ export const MobileLedgerTab: React.FC<{
       </div>
 
       {filtered.length === 0 ? (
-        <p className={`px-4 py-12 text-center text-xs ${pal.muted}`}>
+        <p className="rounded-2xl border border-[#222226] bg-[#141416] py-12 text-center text-xs text-[#8E8E93]">
           No transactions match filters.
         </p>
       ) : (
         <>
-          <div className={`border-y ${pal.border} divide-y ${pal.divide}`}>
+          <div className="overflow-hidden rounded-2xl border border-[#222226] bg-[#141416] divide-y divide-[#1F1F24]">
             {filtered.slice(0, limit).map((txn) => {
               const isTransfer = txn.status === 'self-transfer';
               return (
                 <div
                   key={txn.id}
-                  className={`flex items-center justify-between gap-3 px-4 py-3 ${
+                  className={`flex items-center justify-between gap-3 px-3.5 py-3 ${
                     isTransfer && excludeSelfTransfers ? 'opacity-55' : ''
                   }`}
                 >
                   <div className="min-w-0 flex-1">
                     <p
-                      className={`truncate text-[13px] font-semibold ${pal.text} ${
+                      className={`truncate text-[13px] font-semibold text-white ${
                         isTransfer && excludeSelfTransfers ? 'line-through' : ''
                       }`}
                     >
                       {txn.merchant}
                     </p>
-                    <p className={`truncate text-[11px] ${pal.muted}`}>
+                    <p className="truncate text-[11px] text-[#8E8E93]">
                       {formatDisplayDate(txn.date)} · {ACCOUNT_SOURCE_SHORT[txn.source]} ·{' '}
                       {txn.category}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
                     <p
-                      className={`font-money text-[13px] font-semibold ${
-                        txn.credit > 0 ? 'text-[#00B386]' : 'text-[#EB5B3C]'
+                      className={`font-money text-[13px] font-bold ${
+                        txn.credit > 0 ? 'text-[#A3F055]' : 'text-[#FF9F2E]'
                       }`}
                     >
                       {txn.credit > 0
@@ -972,8 +859,8 @@ export const MobileLedgerTab: React.FC<{
                       onClick={() => onToggleRowTransfer(txn)}
                       className={`mt-0.5 rounded-full px-2 py-0.2 text-[9px] font-bold uppercase ${
                         isTransfer
-                          ? 'bg-[#EB5B3C]/15 text-[#EB5B3C]'
-                          : 'bg-[#00B386]/12 text-[#00B386]'
+                          ? 'bg-[#FF9F2E] text-[#0B0B0C]'
+                          : 'bg-[#1F1F23] text-[#C7C7CC]'
                       }`}
                     >
                       {isTransfer ? 'Self-Transfer' : txn.status}
@@ -984,11 +871,11 @@ export const MobileLedgerTab: React.FC<{
             })}
           </div>
           {filtered.length > limit && (
-            <div className="px-4 pt-3 text-center">
+            <div className="pt-1 text-center">
               <button
                 type="button"
                 onClick={() => setLimit((n) => n + 40)}
-                className={`rounded-full border px-4 py-1.5 text-xs font-semibold ${pal.border} ${pal.text}`}
+                className="rounded-full border border-[#26262A] bg-[#141416] px-4 py-1.5 text-xs font-semibold text-white"
               >
                 Load more ({filtered.length - limit} left)
               </button>
@@ -1002,7 +889,6 @@ export const MobileLedgerTab: React.FC<{
 
 /* ---------------- Mobile Analytics Tab ---------------- */
 export const MobileAnalyticsTab: React.FC<{
-  pal: MobilePalette;
   stats: DashboardKPIStats;
   cashflowMetrics: CashflowMetrics;
   monthlySeries: MonthlyChartDatum[];
@@ -1012,7 +898,6 @@ export const MobileAnalyticsTab: React.FC<{
   onExcludeDuplicate: (txnId: string) => void;
   onPrintReport: () => void;
 }> = ({
-  pal,
   stats,
   cashflowMetrics,
   monthlySeries,
@@ -1022,51 +907,49 @@ export const MobileAnalyticsTab: React.FC<{
   onExcludeDuplicate,
   onPrintReport,
 }) => (
-  <div className="space-y-4 px-4 py-4">
+  <div className="space-y-3.5 px-4 py-4">
     <div className="flex items-center justify-between">
-      <h2 className={`text-[15px] font-bold ${pal.text}`}>Analytics</h2>
+      <h2 className="font-display text-lg text-white">ANALYTICS</h2>
       <button
         type="button"
         onClick={onPrintReport}
-        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold ${pal.border} ${pal.text}`}
+        className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#0B0B0C]"
       >
         <Printer className="h-3 w-3" />
-        PDF Report
+        PDF
       </button>
     </div>
 
     <div className="grid grid-cols-2 gap-2.5">
-      <div className={`rounded-xl border p-3 ${pal.border}`}>
-        <p className={`text-[11px] ${pal.muted}`}>Savings Rate</p>
-        <p className="font-money mt-1 text-lg font-bold text-[#00B386]">
+      <div className="rounded-2xl border border-[#222226] bg-[#141416] p-3.5">
+        <p className="font-display text-[10px] tracking-wider text-[#8E8E93]">SAVINGS RATE</p>
+        <p className="font-money mt-1 text-xl font-bold text-[#A3F055]">
           {cashflowMetrics.savingsRate !== null
             ? `${cashflowMetrics.savingsRate.toFixed(1)}%`
             : '—'}
         </p>
       </div>
-      <div className={`rounded-xl border p-3 ${pal.border}`}>
-        <p className={`text-[11px] ${pal.muted}`}>Daily Avg Spend</p>
-        <p className={`font-money mt-1 text-lg font-bold ${pal.text}`}>
-          {formatINR(cashflowMetrics.dailyAverageSpend, false)}
+      <div className="rounded-2xl border border-[#222226] bg-[#141416] p-3.5">
+        <p className="font-display text-[10px] tracking-wider text-[#8E8E93]">DAILY AVG</p>
+        <p className="font-money mt-1 text-xl font-bold text-white">
+          {formatINRCompact(cashflowMetrics.dailyAverageSpend)}
         </p>
       </div>
-      <div className={`rounded-xl border p-3 ${pal.border}`}>
-        <p className={`text-[11px] ${pal.muted}`}>Excluded Transfers</p>
-        <p className="font-money mt-1 text-lg font-bold text-[#EB5B3C]">
+      <div className="rounded-2xl border border-[#222226] bg-[#141416] p-3.5">
+        <p className="font-display text-[10px] tracking-wider text-[#8E8E93]">EXCL. TRANSFERS</p>
+        <p className="font-money mt-1 text-xl font-bold text-[#FF9F2E]">
           {formatINRCompact(stats.excludedTotal)}
         </p>
-        <p className={`text-[10px] ${pal.muted}`}>
-          {stats.excludedCount} txns · {stats.mirrorPairCount} pairs
-        </p>
+        <p className="text-[10px] text-[#8E8E93]">{stats.mirrorPairCount} mirror pairs</p>
       </div>
-      <div className={`rounded-xl border p-3 ${pal.border}`}>
-        <p className={`text-[11px] ${pal.muted}`}>Highest Spend Day</p>
-        <p className="font-money mt-1 text-lg font-bold text-[#EB5B3C]">
+      <div className="rounded-2xl border border-[#222226] bg-[#141416] p-3.5">
+        <p className="font-display text-[10px] tracking-wider text-[#8E8E93]">PEAK DAY</p>
+        <p className="font-money mt-1 text-xl font-bold text-white">
           {cashflowMetrics.highestSpendDay
             ? formatINRCompact(cashflowMetrics.highestSpendDay.amount)
             : '₹0'}
         </p>
-        <p className={`truncate text-[10px] ${pal.muted}`}>
+        <p className="truncate text-[10px] text-[#8E8E93]">
           {cashflowMetrics.highestSpendDay
             ? cashflowMetrics.highestSpendDay.topMerchant
             : '—'}
@@ -1075,24 +958,27 @@ export const MobileAnalyticsTab: React.FC<{
     </div>
 
     {monthlySeries.length > 0 && (
-      <div className={`rounded-xl border p-3 ${pal.border}`}>
-        <p className={`mb-2 text-xs font-semibold ${pal.text}`}>Monthly Credit vs Debit</p>
+      <div className="rounded-2xl border border-[#222226] bg-[#141416] p-4">
+        <p className="font-display mb-2 text-xs tracking-wider text-[#8E8E93]">
+          MONTHLY CREDIT VS DEBIT
+        </p>
         <div className="h-[180px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={monthlySeries.slice(-6)} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: pal.isDark ? '#8B92A5' : '#7C7E8C' }} axisLine={false} tickLine={false} />
-              <YAxis tickFormatter={(v: number) => formatINRCompact(v)} tick={{ fontSize: 9, fill: pal.isDark ? '#8B92A5' : '#7C7E8C' }} axisLine={false} tickLine={false} width={52} />
+              <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#8E8E93' }} axisLine={false} tickLine={false} />
+              <YAxis tickFormatter={(v: number) => formatINRCompact(v)} tick={{ fontSize: 9, fill: '#8E8E93' }} axisLine={false} tickLine={false} width={52} />
               <Tooltip
                 contentStyle={{
-                  background: pal.isDark ? '#181B22' : '#FFFFFF',
-                  border: `1px solid ${pal.isDark ? '#242934' : '#ECEEF2'}`,
-                  borderRadius: '10px',
+                  background: '#141416',
+                  border: '1px solid #2C2C32',
+                  borderRadius: '12px',
                   fontSize: '11px',
+                  color: '#fff',
                 }}
                 formatter={(v: number) => formatINR(v, false)}
               />
-              <Bar dataKey="credit" fill="#00B386" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="debit" fill="#EB5B3C" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="credit" fill="#A3F055" radius={[999, 999, 0, 0]} />
+              <Bar dataKey="debit" fill="#FF9F2E" radius={[999, 999, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -1100,17 +986,17 @@ export const MobileAnalyticsTab: React.FC<{
     )}
 
     {categorySummaries.length > 0 && (
-      <div className={`overflow-hidden rounded-xl border ${pal.border}`}>
-        <p className={`border-b px-3.5 py-2.5 text-xs font-semibold ${pal.border} ${pal.text}`}>
-          Spending by Category
+      <div className="overflow-hidden rounded-2xl border border-[#222226] bg-[#141416]">
+        <p className="font-display border-b border-[#222226] px-4 py-2.5 text-xs tracking-wider text-[#8E8E93]">
+          CATEGORIES
         </p>
-        <div className={`divide-y ${pal.divide}`}>
+        <div className="divide-y divide-[#1F1F24]">
           {categorySummaries.map((c) => (
-            <div key={c.category} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-              <span className={`font-medium ${pal.text}`}>{c.category}</span>
-              <span className="font-money font-semibold text-[#EB5B3C]">
+            <div key={c.category} className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
+              <span className="font-semibold text-white">{c.category}</span>
+              <span className="font-money font-bold text-[#FF9F2E]">
                 {formatINR(c.amount, false)}{' '}
-                <span className={`text-[10px] font-normal ${pal.muted}`}>
+                <span className="text-[10px] font-normal text-[#8E8E93]">
                   {c.sharePct.toFixed(0)}%
                 </span>
               </span>
@@ -1121,22 +1007,22 @@ export const MobileAnalyticsTab: React.FC<{
     )}
 
     {duplicateAlerts.length > 0 && (
-      <div className="overflow-hidden rounded-xl border border-[#EB5B3C]/35 bg-[#EB5B3C]/5">
-        <p className="flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#EB5B3C]">
+      <div className="overflow-hidden rounded-2xl border border-[#FF9F2E]/40 bg-[#141416]">
+        <p className="font-display flex items-center gap-1.5 px-4 py-2.5 text-xs tracking-wider text-[#FF9F2E]">
           <AlertTriangle className="h-3.5 w-3.5" />
-          Duplicate Alerts ({duplicateAlerts.length})
+          DUPLICATE ALERTS ({duplicateAlerts.length})
         </p>
-        <div className={`divide-y ${pal.divide}`}>
+        <div className="divide-y divide-[#222226]">
           {duplicateAlerts.map((d) => (
-            <div key={d.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+            <div key={d.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
               <div className="min-w-0">
-                <p className={`truncate font-semibold ${pal.text}`}>{d.merchant}</p>
-                <p className={`text-[10px] ${pal.muted}`}>{formatDisplayDate(d.dateA)}</p>
+                <p className="truncate font-bold text-white">{d.merchant}</p>
+                <p className="text-[10px] text-[#8E8E93]">{formatDisplayDate(d.dateA)}</p>
               </div>
               <button
                 type="button"
                 onClick={() => onExcludeDuplicate(d.txnIdB)}
-                className="rounded-full bg-[#EB5B3C] px-2.5 py-1 text-[10px] font-bold text-white"
+                className="rounded-full bg-[#FF9F2E] px-2.5 py-1 text-[10px] font-bold text-[#0B0B0C]"
               >
                 Exclude
               </button>
@@ -1147,18 +1033,18 @@ export const MobileAnalyticsTab: React.FC<{
     )}
 
     {recurringBills.length > 0 && (
-      <div className={`overflow-hidden rounded-xl border ${pal.border}`}>
-        <p className={`border-b px-3.5 py-2.5 text-xs font-semibold ${pal.border} ${pal.text}`}>
-          Recurring Bills ({recurringBills.length})
+      <div className="overflow-hidden rounded-2xl border border-[#222226] bg-[#141416]">
+        <p className="font-display border-b border-[#222226] px-4 py-2.5 text-xs tracking-wider text-[#8E8E93]">
+          RECURRING BILLS ({recurringBills.length})
         </p>
-        <div className={`divide-y ${pal.divide}`}>
+        <div className="divide-y divide-[#1F1F24]">
           {recurringBills.map((b) => (
-            <div key={b.merchant} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+            <div key={b.merchant} className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
               <div className="min-w-0">
-                <p className={`truncate font-semibold ${pal.text}`}>{b.merchant}</p>
-                <p className={`text-[10px] ${pal.muted}`}>{b.monthsCount} mos detected</p>
+                <p className="truncate font-bold text-white">{b.merchant}</p>
+                <p className="text-[10px] text-[#8E8E93]">{b.monthsCount} mos detected</p>
               </div>
-              <span className={`font-money font-semibold ${pal.text}`}>
+              <span className="font-money font-bold text-[#A3F055]">
                 {formatINR(b.averageAmount, false)}/mo
               </span>
             </div>
@@ -1172,7 +1058,6 @@ export const MobileAnalyticsTab: React.FC<{
 /* ---------------- Mobile Rules Tab ---------------- */
 export const MobileRulesTab: React.FC<{
   deskMode: DeskMode;
-  pal: MobilePalette;
   profile: SelfTransferProfile;
   storageBytes: number;
   hasData: boolean;
@@ -1182,7 +1067,6 @@ export const MobileRulesTab: React.FC<{
   onClearReal: () => void;
 }> = ({
   deskMode,
-  pal,
   profile,
   storageBytes,
   hasData,
@@ -1195,36 +1079,32 @@ export const MobileRulesTab: React.FC<{
   const [upiDraft, setUpiDraft] = useState('');
 
   return (
-    <div className="space-y-4 px-4 py-4">
-      <h2 className={`text-[15px] font-bold ${pal.text}`}>
-        Rules &amp; Storage ({deskMode === 'real' ? 'Real' : 'Demo'})
+    <div className="space-y-3.5 px-4 py-4">
+      <h2 className="font-display text-lg text-white">
+        RULES &amp; STORAGE ({deskMode === 'real' ? 'REAL' : 'DEMO'})
       </h2>
 
-      <div className={`space-y-3 rounded-xl border p-4 ${pal.border}`}>
+      <div className="space-y-3 rounded-2xl border border-[#222226] bg-[#141416] p-4">
         <div>
-          <label className={`mb-1 block text-xs font-semibold ${pal.text}`}>
-            Your Name
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-[#C7C7CC]">Your Name</label>
           <input
             type="text"
             value={profile.name}
             onChange={(e) => onChangeProfile({ ...profile, name: e.target.value })}
             placeholder="e.g. Aarav Sharma"
-            className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00B386] ${pal.border} ${pal.inputBg} ${pal.text}`}
+            className="w-full rounded-xl border border-[#26262A] bg-[#0B0B0C] px-3 py-2 text-xs text-white outline-none focus:border-[#A3F055]"
           />
         </div>
 
         <div>
-          <label className={`mb-1 block text-xs font-semibold ${pal.text}`}>
-            Own UPI IDs
-          </label>
+          <label className="mb-1 block text-xs font-semibold text-[#C7C7CC]">Own UPI IDs</label>
           <div className="flex gap-2">
             <input
               type="text"
               value={upiDraft}
               onChange={(e) => setUpiDraft(e.target.value)}
               placeholder="name@ybl"
-              className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${pal.border} ${pal.inputBg} ${pal.text}`}
+              className="min-w-0 flex-1 rounded-xl border border-[#26262A] bg-[#0B0B0C] px-3 py-2 text-xs text-white outline-none"
             />
             <button
               type="button"
@@ -1235,7 +1115,7 @@ export const MobileRulesTab: React.FC<{
                 }
                 setUpiDraft('');
               }}
-              className="rounded-xl bg-[#00B386] px-3 py-2 text-xs font-bold text-white"
+              className="rounded-full bg-[#A3F055] px-3.5 py-2 text-xs font-bold text-[#0B0B0C]"
             >
               Add
             </button>
@@ -1245,7 +1125,7 @@ export const MobileRulesTab: React.FC<{
               {profile.upiIds.map((u) => (
                 <span
                   key={u}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] ${pal.border} ${pal.surface} ${pal.text}`}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] text-white"
                 >
                   {u}
                   <button
@@ -1267,9 +1147,7 @@ export const MobileRulesTab: React.FC<{
 
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <label className={`text-xs font-semibold ${pal.text}`}>
-              Transfer Keywords
-            </label>
+            <label className="text-xs font-semibold text-[#C7C7CC]">Transfer Keywords</label>
             <button
               type="button"
               onClick={() =>
@@ -1278,7 +1156,7 @@ export const MobileRulesTab: React.FC<{
                   keywords: [...DEFAULT_SELF_TRANSFER_KEYWORDS],
                 })
               }
-              className="text-[11px] font-medium text-[#00B386]"
+              className="text-[11px] font-semibold text-[#A3F055]"
             >
               Reset
             </button>
@@ -1289,7 +1167,7 @@ export const MobileRulesTab: React.FC<{
               value={kwDraft}
               onChange={(e) => setKwDraft(e.target.value)}
               placeholder="e.g. cred bill"
-              className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${pal.border} ${pal.inputBg} ${pal.text}`}
+              className="min-w-0 flex-1 rounded-xl border border-[#26262A] bg-[#0B0B0C] px-3 py-2 text-xs text-white outline-none"
             />
             <button
               type="button"
@@ -1300,7 +1178,7 @@ export const MobileRulesTab: React.FC<{
                 }
                 setKwDraft('');
               }}
-              className="rounded-xl bg-[#00B386] px-3 py-2 text-xs font-bold text-white"
+              className="rounded-full bg-[#A3F055] px-3.5 py-2 text-xs font-bold text-[#0B0B0C]"
             >
               Add
             </button>
@@ -1309,7 +1187,7 @@ export const MobileRulesTab: React.FC<{
             {profile.keywords.map((k) => (
               <span
                 key={k}
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] ${pal.border} ${pal.surface} ${pal.text}`}
+                className="inline-flex items-center gap-1 rounded-full border border-[#FF9F2E]/35 bg-[#FF9F2E]/12 px-2.5 py-0.5 text-[11px] text-[#FF9F2E]"
               >
                 {k}
                 <button
@@ -1329,9 +1207,9 @@ export const MobileRulesTab: React.FC<{
         </div>
       </div>
 
-      <div className={`space-y-3 rounded-xl border p-4 ${pal.border}`}>
-        <p className={`text-xs ${pal.muted}`}>
-          Stored in <code className="text-[#00B386]">finsweep_{deskMode}_*</code> (~
+      <div className="space-y-3 rounded-2xl border border-[#222226] bg-[#141416] p-4">
+        <p className="text-xs text-[#8E8E93]">
+          Stored in <code className="text-[#A3F055]">finsweep_{deskMode}_*</code> (~
           {(storageBytes / 1024).toFixed(1)} KB).
         </p>
         <div className="flex gap-2">
@@ -1339,7 +1217,7 @@ export const MobileRulesTab: React.FC<{
             type="button"
             disabled={!hasData}
             onClick={onExportBackup}
-            className={`flex-1 rounded-xl border py-2 text-xs font-semibold ${pal.border} ${pal.text} disabled:opacity-40`}
+            className="flex-1 rounded-full border border-[#2C2C32] bg-[#1A1A1D] py-2 text-xs font-semibold text-white disabled:opacity-40"
           >
             Backup CSV
           </button>
@@ -1347,7 +1225,7 @@ export const MobileRulesTab: React.FC<{
             <button
               type="button"
               onClick={onResetDemo}
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#EB5B3C] py-2 text-xs font-bold text-white"
+              className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#FF9F2E] py-2 text-xs font-bold text-[#0B0B0C]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset Demo
@@ -1356,7 +1234,7 @@ export const MobileRulesTab: React.FC<{
             <button
               type="button"
               onClick={onClearReal}
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#EB5B3C] py-2 text-xs font-bold text-white"
+              className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#FF9F2E] py-2 text-xs font-bold text-[#0B0B0C]"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Clear Real

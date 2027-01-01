@@ -36,6 +36,19 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
+      - name: Generate Android launcher PNG icons from public/icon.svg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin
+          for entry in "mdpi:48:108" "hdpi:72:162" "xhdpi:96:216" "xxhdpi:144:324" "xxxhdpi:192:432"; do
+            IFS=':' read -r density size fgsize <<< "$entry"
+            dir="android/app/src/main/res/mipmap-${density}"
+            mkdir -p "$dir"
+            rsvg-convert -w "$size" -h "$size" public/icon.svg -o "$dir/ic_launcher.png"
+            rsvg-convert -w "$size" -h "$size" public/icon.svg -o "$dir/ic_launcher_round.png"
+            rsvg-convert -w "$fgsize" -h "$fgsize" public/icon-foreground.svg -o "$dir/ic_launcher_foreground.png"
+          done
+
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
