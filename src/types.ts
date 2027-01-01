@@ -70,6 +70,7 @@ export interface RawTransaction {
   credit: number;
   originalRowIndex: number;
   rawDateText?: string;
+  categoryHint?: SpendingCategory;
 }
 
 export type TransactionStatus = 'expense' | 'income' | 'self-transfer';
@@ -96,7 +97,16 @@ export type SpendingCategory =
   | 'Transfers to Friends'
   | 'Other';
 
-export type AppView = 'home' | 'statements' | 'ledger' | 'analytics' | 'rules';
+export type DeskMode = 'real' | 'demo';
+
+export type AppView =
+  | 'home'
+  | 'payees'
+  | 'linkpay'
+  | 'statements'
+  | 'ledger'
+  | 'analytics'
+  | 'rules';
 
 export interface ClassifiedTransaction extends RawTransaction {
   status: TransactionStatus;
@@ -246,4 +256,35 @@ export interface AccountCardSummary {
   transferCount: number;
   changePct: number | null; // vs previous equal-length period
   sparkline: SparklinePoint[];
+}
+
+export interface PayeeSummary {
+  key: string;
+  name: string;
+  upiId?: string;
+  isPerson: boolean;
+  category: SpendingCategory;
+  emoji?: string;
+  initials: string;
+  gradientFrom: string;
+  gradientTo: string;
+  txnCount: number;
+  totalPaid: number;
+  totalReceived: number;
+  netBalance: number; // totalReceived - totalPaid
+  balanceLabel: 'You Got' | 'You Gave' | 'Settled';
+  lastDate: string;
+  sources: AccountSource[];
+  sparkline: SparklinePoint[];
+  transactions: ClassifiedTransaction[];
+}
+
+export interface QuickPayPrefill {
+  type?: 'debit' | 'credit';
+  payeeName?: string;
+  upiId?: string;
+  amount?: string;
+  source?: AccountSource;
+  category?: SpendingCategory;
+  note?: string;
 }

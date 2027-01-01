@@ -315,7 +315,7 @@ export function classifyTransactions(
 
     const defaultStatus = txn.credit > txn.debit ? 'income' : 'expense';
     const merchant = extractMerchantName(txn.description);
-    const category = categorizeTransaction(txn.description);
+    const category = txn.categoryHint ?? categorizeTransaction(txn.description);
 
     return {
       ...txn,

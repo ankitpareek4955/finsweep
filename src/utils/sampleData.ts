@@ -142,6 +142,7 @@ const BANK_SEED: SeedEntry[] = [
 
   // Jan 2027 (so "This Month" and "This Quarter" on 2027-01-01 show real data)
   { date: '2027-01-01', description: 'NEFT CR-INFOSYS LTD-SALARY JAN 2027', credit: 118000 },
+  { date: '2027-01-01', description: 'UPI/CR/Rahul Verma/rahul.v@okicici/Goa Split Settled', credit: 1850 },
   { date: '2027-01-01', description: 'UPI/PHONEPE/WALLET LOAD JAN', debit: 3000 },
 ];
 
@@ -220,6 +221,8 @@ const PHONEPE_SEED: SeedEntry[] = [
   { date: '2026-12-12', description: 'Paid to Blinkit Groceries', debit: 1150 },
   { date: '2026-12-18', description: 'Paid to IndianOil Fuel', debit: 2450 },
   { date: '2026-12-22', description: 'Paid to Uber Airport Drop', debit: 980 },
+  { date: '2026-12-24', description: 'UPI/DR/Rahul Verma/rahul.v@okicici/Dinner Split', debit: 1850 },
+  { date: '2026-12-26', description: 'UPI/CR/Ananya Nair/ananya@ybl/Movie Tickets', credit: 1200 },
   { date: '2026-12-29', description: 'Paid to Third Wave Coffee', debit: 460 },
   { date: '2026-12-29', description: 'Paid to Third Wave Coffee', debit: 460 }, // accidental duplicate charge demo
 

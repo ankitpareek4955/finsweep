@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { ClassifiedTransaction, DashboardKPIStats } from '../types';
+import type { ClassifiedTransaction, DashboardKPIStats, DeskMode } from '../types';
 import {
   formatDisplayDate,
   formatINR,
@@ -22,13 +22,15 @@ import {
 type HeroTimeframe = '1M' | '3M' | '6M' | '1Y' | 'ALL';
 
 interface HeroSectionProps {
+  deskMode: DeskMode;
   hasData: boolean;
   stats: DashboardKPIStats;
   transactions: ClassifiedTransaction[];
   activeDateRange: { start: string; end: string };
   excludeSelfTransfers: boolean;
   onUploadClick: () => void;
-  onLoadSampleData: () => void;
+  onOpenLinkPay: () => void;
+  onSwitchToDemo: () => void;
 }
 
 interface DualChartPoint {
@@ -77,13 +79,15 @@ const HeroTooltip: React.FC<CustomTooltipProps> = ({ active, label, payload }) =
 };
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
+  deskMode,
   hasData,
   stats,
   transactions,
   activeDateRange,
   excludeSelfTransfers,
   onUploadClick,
-  onLoadSampleData,
+  onOpenLinkPay,
+  onSwitchToDemo,
 }) => {
   const [timeframe, setTimeframe] = useState<HeroTimeframe>('ALL');
 
@@ -190,10 +194,28 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
         <div className="relative z-10 flex h-full flex-col justify-between gap-5">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white backdrop-blur-sm">
-              <ShieldCheck className="h-3 w-3" />
-              100% Local Statement Sweep
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm ${
+                  deskMode === 'real'
+                    ? 'border-emerald-300/40 bg-emerald-500/25 text-emerald-100'
+                    : 'border-fuchsia-300/40 bg-white/15 text-white'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    deskMode === 'real'
+                      ? 'bg-emerald-300 shadow-[0_0_8px_#6ee7b7]'
+                      : 'bg-fuchsia-200 shadow-[0_0_8px_#f5d0fe]'
+                  }`}
+                />
+                {deskMode === 'real' ? 'LIVE REAL DATA' : 'SANDBOX DEMO'}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-indigo-100 backdrop-blur-sm">
+                <ShieldCheck className="h-3 w-3" />
+                100% Local
+              </span>
+            </div>
 
             <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-[26px] sm:leading-tight">
               Your Financial Pulse
@@ -217,11 +239,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     {stats.excludedCount} self-transfers removed
                   </span>
                 </div>
+                {activeDateRange.start && activeDateRange.end && (
+                  <p className="pt-0.5 text-[10px] font-medium text-indigo-100/75">
+                    {formatDisplayDate(activeDateRange.start)} –{' '}
+                    {formatDisplayDate(activeDateRange.end)}
+                  </p>
+                )}
               </div>
             ) : (
               <p className="mt-2.5 max-w-xs text-xs leading-relaxed text-indigo-100/90">
-                Drop Indian Bank, PhonePe, and Slice statements in CSV, XLSX, or PDF to get
-                exact inflow, outflow, categories, and self-transfer deduplication — zero uploads.
+                Real Desk starts clean with zero mock entries. Upload Bank, PhonePe, or Slice
+                statements, log a live payment, or explore the isolated Demo Desk.
               </p>
             )}
           </div>
@@ -237,29 +265,32 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <UploadCloud className="h-3.5 w-3.5" />
                   Upload Statement
                 </button>
-                <span className="text-[11px] font-medium text-indigo-100/85">
-                  {activeDateRange.start && activeDateRange.end
-                    ? `${formatDisplayDate(activeDateRange.start)} – ${formatDisplayDate(activeDateRange.end)}`
-                    : ''}
-                </span>
+                <button
+                  type="button"
+                  onClick={onOpenLinkPay}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+                >
+                  Link Payment
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </button>
               </>
             ) : (
               <>
                 <button
                   type="button"
-                  onClick={onLoadSampleData}
+                  onClick={onUploadClick}
                   className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#4c1d95] shadow-lg transition hover:scale-[1.02] hover:bg-indigo-50"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Load Sample Data
+                  <UploadCloud className="h-3.5 w-3.5" />
+                  Upload Statement
                 </button>
                 <button
                   type="button"
-                  onClick={onUploadClick}
+                  onClick={onSwitchToDemo}
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
                 >
-                  Upload Statement
-                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Explore Demo Desk
                 </button>
               </>
             )}
@@ -306,13 +337,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div className="h-[225px] w-full">
           {chartSeries.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-white/10 text-center text-xs text-slate-400">
-              <p>No transaction history loaded yet.</p>
+              <p>No transactions in {deskMode === 'real' ? 'Real Desk' : 'Demo Desk'} yet.</p>
               <button
                 type="button"
-                onClick={onLoadSampleData}
+                onClick={deskMode === 'real' ? onSwitchToDemo : onUploadClick}
                 className="mt-2 font-semibold text-[#c084fc] hover:text-white"
               >
-                Load sample statements to preview charts →
+                {deskMode === 'real'
+                  ? 'Switch to Demo Desk to preview charts →'
+                  : 'Upload statements to get started →'}
               </button>
             </div>
           ) : (

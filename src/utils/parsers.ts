@@ -1158,6 +1158,8 @@ export function exportTransactionsToCsv(
     Date: t.date,
     Source: t.source.toUpperCase(),
     File: t.fileName,
+    Merchant: t.merchant,
+    Category: t.status === 'expense' ? t.category : t.status === 'income' ? 'Income' : 'Internal Transfer',
     Description: t.description,
     Debit_INR: t.debit,
     Credit_INR: t.credit,
@@ -1167,6 +1169,8 @@ export function exportTransactionsToCsv(
         : t.status === 'income'
           ? 'Income'
           : 'Expense',
+    Potential_Duplicate: t.isPotentialDuplicate ? 'Yes' : '',
+    Recurring: t.isRecurring ? 'Yes' : '',
     Match_Reason: t.matchReasons.join('; '),
     Manual_Override: t.isManualOverride ? t.manualOverride ?? 'yes' : '',
   }));

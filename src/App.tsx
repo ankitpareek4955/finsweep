@@ -1,27 +1,40 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
+  Database,
+  Download,
   Filter,
   Lock,
-  Moon,
-  Search,
+  RotateCcw,
   Sparkles,
-  Sun,
   Trash2,
-  X,
 } from 'lucide-react';
 import {
+  ACCOUNT_SOURCE_LABELS,
   ACCOUNT_SOURCE_SHORT,
   type AccountSource,
+  type AppView,
   type ClassifiedTransaction,
   type ColumnMapping,
   type DatePreset,
+  type DeskMode,
   type ManualOverrideValue,
+  type QuickPayPrefill,
   type RawTableData,
   type RawTransaction,
   type SelfTransferProfile,
+  type SpendingCategory,
   type StatementFile,
 } from './types';
+import {
+  ALL_CATEGORIES,
+  computeAccountCardSummaries,
+  computeCashflowMetrics,
+  computeCategoryBreakdown,
+  computeTopMerchants,
+  detectDuplicateCharges,
+  detectRecurringBills,
+} from './utils/categorizer';
 import {
   DEFAULT_PROFILE,
   classifyTransactions,
@@ -30,40 +43,154 @@ import {
   computeMonthlySeries,
 } from './utils/deduplicator';
 import { getLocalTodayIso, shiftIsoDate } from './utils/formatters';
-import { applyManualMapping, parseStatementFile } from './utils/parsers';
+import {
+  applyManualMapping,
+  exportTransactionsToCsv,
+  parseStatementFile,
+} from './utils/parsers';
+import { aggregatePayees, normalizePayeeName } from './utils/payeeAggregator';
 import { buildSampleDataset } from './utils/sampleData';
+import { AccountSparklines } from './components/AccountSparklines';
+import { AnalyticsView } from './components/AnalyticsView';
+import { BentoGrid } from './components/BentoGrid';
 import { ColumnMapperModal } from './components/ColumnMapperModal';
 import { DashboardKPIs } from './components/DashboardKPIs';
+import { HeroSection } from './components/HeroSection';
+import { LinkPayView, type NewLinkedPaymentInput } from './components/LinkPayView';
+import { PayeeDrawer } from './components/PayeeDrawer';
+import { PayeesView, QuickPayeesRow } from './components/PayeesView';
+import { PrintReport } from './components/PrintReport';
 import { SelfTransferConfig } from './components/SelfTransferConfig';
+import { Sidebar } from './components/Sidebar';
+import { TopBar } from './components/TopBar';
 import { TransactionTable } from './components/TransactionTable';
 import { UploadZone } from './components/UploadZone';
 
-const PROFILE_STORAGE_KEY = 'finsweep.profile.v1';
-const THEME_STORAGE_KEY = 'finsweep.theme.v1';
+// Strictly isolated localStorage keys per desk
+const ACTIVE_DESK_KEY = 'finsweep_active_desk';
+const DESK_STORAGE_KEYS: Record<DeskMode, { data: string; profile: string }> = {
+  real: {
+    data: 'finsweep_real_data_v1',
+    profile: 'finsweep_real_profile_v1',
+  },
+  demo: {
+    data: 'finsweep_demo_data_v1',
+    profile: 'finsweep_demo_profile_v1',
+  },
+};
 
 const AVAILABLE_ACCOUNT_FILTERS: AccountSource[] = ['bank', 'phonepe', 'slice', 'other'];
 
-function loadSavedProfile(): SelfTransferProfile {
+interface DeskState {
+  files: StatementFile[];
+  rawTransactions: RawTransaction[];
+  manualOverrides: Record<string, ManualOverrideValue>;
+  profile: SelfTransferProfile;
+}
+
+function parseProfileJson(raw: string | null, fallback: SelfTransferProfile): SelfTransferProfile {
+  if (!raw) return fallback;
   try {
-    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (!raw) return DEFAULT_PROFILE;
     const parsed = JSON.parse(raw) as Partial<SelfTransferProfile>;
     return {
-      name: typeof parsed.name === 'string' ? parsed.name : '',
-      phones: Array.isArray(parsed.phones) ? parsed.phones.map(String) : [],
-      upiIds: Array.isArray(parsed.upiIds) ? parsed.upiIds.map(String) : [],
+      name: typeof parsed.name === 'string' ? parsed.name : fallback.name,
+      phones: Array.isArray(parsed.phones) ? parsed.phones.map(String) : [...fallback.phones],
+      upiIds: Array.isArray(parsed.upiIds) ? parsed.upiIds.map(String) : [...fallback.upiIds],
       keywords: Array.isArray(parsed.keywords)
         ? parsed.keywords.map(String)
-        : [...DEFAULT_PROFILE.keywords],
+        : [...fallback.keywords],
       mirrorWindowDays:
         typeof parsed.mirrorWindowDays === 'number' &&
         Number.isFinite(parsed.mirrorWindowDays)
           ? parsed.mirrorWindowDays
-          : 2,
+          : fallback.mirrorWindowDays,
     };
   } catch {
-    return DEFAULT_PROFILE;
+    return fallback;
   }
+}
+
+function createFreshDemoDesk(): DeskState {
+  const sample = buildSampleDataset();
+  return {
+    files: sample.files,
+    rawTransactions: sample.transactions,
+    manualOverrides: {},
+    profile: sample.profile,
+  };
+}
+
+function createEmptyRealDesk(): DeskState {
+  return {
+    files: [],
+    rawTransactions: [],
+    manualOverrides: {},
+    profile: {
+      ...DEFAULT_PROFILE,
+      phones: [],
+      upiIds: [],
+      keywords: [...DEFAULT_PROFILE.keywords],
+    },
+  };
+}
+
+function loadDeskState(mode: DeskMode): DeskState {
+  const keys = DESK_STORAGE_KEYS[mode];
+  try {
+    const rawData = localStorage.getItem(keys.data);
+    const rawProfile = localStorage.getItem(keys.profile);
+
+    if (mode === 'demo' && !rawData) {
+      const fresh = createFreshDemoDesk();
+      return {
+        ...fresh,
+        profile: parseProfileJson(rawProfile, fresh.profile),
+      };
+    }
+
+    const fallback = mode === 'demo' ? createFreshDemoDesk() : createEmptyRealDesk();
+    if (!rawData) {
+      return {
+        ...fallback,
+        profile: parseProfileJson(rawProfile, fallback.profile),
+      };
+    }
+
+    const parsed = JSON.parse(rawData) as Partial<{
+      files: StatementFile[];
+      rawTransactions: RawTransaction[];
+      manualOverrides: Record<string, ManualOverrideValue>;
+    }>;
+
+    return {
+      files: Array.isArray(parsed.files) ? parsed.files : [],
+      rawTransactions: Array.isArray(parsed.rawTransactions) ? parsed.rawTransactions : [],
+      manualOverrides:
+        parsed.manualOverrides && typeof parsed.manualOverrides === 'object'
+          ? parsed.manualOverrides
+          : {},
+      profile: parseProfileJson(rawProfile, fallback.profile),
+    };
+  } catch {
+    return mode === 'demo' ? createFreshDemoDesk() : createEmptyRealDesk();
+  }
+}
+
+function serializeDeskSize(mode: DeskMode, desk: DeskState): number {
+  const keys = DESK_STORAGE_KEYS[mode];
+  const compactFiles: StatementFile[] = desk.files.map((f) => ({
+    ...f,
+    rawTable: undefined,
+  }));
+  const dataPayload = JSON.stringify({
+    files: compactFiles,
+    rawTransactions: desk.rawTransactions,
+    manualOverrides: desk.manualOverrides,
+  });
+  const profilePayload = JSON.stringify(desk.profile);
+  localStorage.setItem(keys.data, dataPayload);
+  localStorage.setItem(keys.profile, profilePayload);
+  return dataPayload.length + profilePayload.length;
 }
 
 function computePresetDates(
@@ -85,8 +212,6 @@ function computePresetDates(
     return { start: minDate, end: maxDate };
   }
 
-  // Anchor relative presets to today when data overlaps today/recent range,
-  // otherwise anchor to the latest transaction date so historical statements still work cleanly.
   let anchor = today;
   if (transactions.length > 0) {
     let maxDate = transactions[0]!.date;
@@ -107,73 +232,117 @@ function computePresetDates(
   const month = Number(monthStr);
 
   if (preset === 'this-month') {
-    const start = `${yearStr}-${monthStr}-01`;
-    return { start, end: anchor };
+    return { start: `${yearStr}-${monthStr}-01`, end: anchor };
   }
 
-  // this-quarter
   const quarterStartMonth = Math.floor((month - 1) / 3) * 3 + 1;
-  const start = `${year}-${String(quarterStartMonth).padStart(2, '0')}-01`;
-  return { start, end: anchor };
+  return {
+    start: `${year}-${String(quarterStartMonth).padStart(2, '0')}-01`,
+    end: anchor,
+  };
 }
 
 export function App() {
-  const [isDark, setIsDark] = useState<boolean>(() => {
+  const [deskMode, setDeskMode] = useState<DeskMode>(() => {
     try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'dark') return true;
-      if (saved === 'light') return false;
-      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+      const saved = localStorage.getItem(ACTIVE_DESK_KEY);
+      return saved === 'demo' ? 'demo' : 'real';
     } catch {
-      return false;
+      return 'real';
     }
   });
 
-  const [files, setFiles] = useState<StatementFile[]>([]);
-  const [sheetsByFileId, setSheetsByFileId] = useState<
-    Record<string, { sheetNames: string[]; tables: Record<number, RawTableData> }>
-  >({});
-  const [rawTransactions, setRawTransactions] = useState<RawTransaction[]>([]);
-  const [isParsing, setIsParsing] = useState(false);
+  // Separate isolated state buckets per desk — zero cross-contamination possible
+  const [desks, setDesks] = useState<Record<DeskMode, DeskState>>(() => ({
+    real: loadDeskState('real'),
+    demo: loadDeskState('demo'),
+  }));
 
-  const [profile, setProfile] = useState<SelfTransferProfile>(loadSavedProfile);
-  const [manualOverrides, setManualOverrides] = useState<
-    Record<string, ManualOverrideValue>
-  >({});
+  const [sheetsByDesk, setSheetsByDesk] = useState<
+    Record<
+      DeskMode,
+      Record<string, { sheetNames: string[]; tables: Record<number, RawTableData> }>
+    >
+  >({ real: {}, demo: {} });
+
+  const [storageBytesByDesk, setStorageBytesByDesk] = useState<Record<DeskMode, number>>({
+    real: 0,
+    demo: 0,
+  });
+
+  const [activeView, setActiveView] = useState<AppView>('home');
+  const [isParsing, setIsParsing] = useState(false);
   const [excludeSelfTransfers, setExcludeSelfTransfers] = useState(true);
 
   const [datePreset, setDatePreset] = useState<DatePreset>('full-year');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
-  const [selectedSources, setSelectedSources] = useState<AccountSource[]>([]); // empty = All Accounts
+  const [selectedSources, setSelectedSources] = useState<AccountSource[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<SpendingCategory | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [mapperQueue, setMapperQueue] = useState<string[]>([]);
+  const [activePayeeKey, setActivePayeeKey] = useState<string | null>(null);
+  const [linkPayPrefill, setLinkPayPrefill] = useState<QuickPayPrefill | null>(null);
+
+  const activeDesk = desks[deskMode];
+  const { files, rawTransactions, manualOverrides, profile } = activeDesk;
+  const sheetsByFileId = sheetsByDesk[deskMode];
   const mapperFileId = mapperQueue[0] ?? null;
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (isDark) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [isDark]);
-
+  // Persist active desk preference
   useEffect(() => {
     try {
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+      localStorage.setItem(ACTIVE_DESK_KEY, deskMode);
     } catch {
-      // ignore storage quota errors
+      // ignore
     }
-  }, [profile]);
+  }, [deskMode]);
 
-  // Compute effective start & end dates
+  // Strictly isolated persistence for Real Desk
+  useEffect(() => {
+    try {
+      const bytes = serializeDeskSize('real', desks.real);
+      setStorageBytesByDesk((prev) => (prev.real === bytes ? prev : { ...prev, real: bytes }));
+    } catch {
+      // ignore quota errors
+    }
+  }, [desks.real]);
+
+  // Strictly isolated persistence for Demo Desk
+  useEffect(() => {
+    try {
+      const bytes = serializeDeskSize('demo', desks.demo);
+      setStorageBytesByDesk((prev) => (prev.demo === bytes ? prev : { ...prev, demo: bytes }));
+    } catch {
+      // ignore quota errors
+    }
+  }, [desks.demo]);
+
+  const updateActiveDesk = useCallback(
+    (updater: (curr: DeskState) => DeskState) => {
+      setDesks((prev) => ({
+        ...prev,
+        [deskMode]: updater(prev[deskMode]),
+      }));
+    },
+    [deskMode],
+  );
+
+  const handleSwitchDesk = (nextMode: DeskMode) => {
+    if (nextMode === deskMode) return;
+    setDeskMode(nextMode);
+    setSelectedSources([]);
+    setSelectedCategory('all');
+    setSearchQuery('');
+    setDatePreset('full-year');
+    setCustomStart('');
+    setCustomEnd('');
+    setActivePayeeKey(null);
+    setMapperQueue([]);
+    setLinkPayPrefill(null);
+  };
+
   const activeDateRange = useMemo(() => {
     if (datePreset === 'custom') {
       return { start: customStart, end: customEnd };
@@ -200,14 +369,13 @@ export function App() {
     setDatePreset('custom');
   };
 
-  // Run self-transfer deduplication across ALL loaded transactions so mirror matches
-  // across statements work even when inspecting a single account filter or narrow date window!
-  const classifiedAll = useMemo(() => {
-    return classifyTransactions(rawTransactions, profile, manualOverrides);
-  }, [rawTransactions, profile, manualOverrides]);
+  // Deduplicate & enrich across all transactions in the active desk only
+  const classifiedAll = useMemo(
+    () => classifyTransactions(rawTransactions, profile, manualOverrides),
+    [rawTransactions, profile, manualOverrides],
+  );
 
-  // Apply date range, account filter, and search query
-  const filteredTransactions = useMemo(() => {
+  const dateAndSourceFiltered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const { start, end } = activeDateRange;
 
@@ -218,34 +386,102 @@ export function App() {
         return false;
       }
       if (q) {
-        const haystack =
-          `${txn.description} ${txn.fileName} ${ACCOUNT_SOURCE_SHORT[txn.source]} ${txn.matchReasons.join(' ')}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
+        const hay =
+          `${txn.description} ${txn.merchant} ${txn.category} ${txn.fileName} ${ACCOUNT_SOURCE_SHORT[txn.source]} ${txn.matchReasons.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
   }, [classifiedAll, activeDateRange, selectedSources, searchQuery]);
 
+  const ledgerFiltered = useMemo(() => {
+    if (selectedCategory === 'all') return dateAndSourceFiltered;
+    return dateAndSourceFiltered.filter((t) => t.category === selectedCategory);
+  }, [dateAndSourceFiltered, selectedCategory]);
+
   const kpiStats = useMemo(
-    () => computeDashboardKPIs(filteredTransactions, excludeSelfTransfers),
-    [filteredTransactions, excludeSelfTransfers],
+    () => computeDashboardKPIs(dateAndSourceFiltered, excludeSelfTransfers),
+    [dateAndSourceFiltered, excludeSelfTransfers],
   );
 
   const monthlySeries = useMemo(
-    () => computeMonthlySeries(filteredTransactions, excludeSelfTransfers),
-    [filteredTransactions, excludeSelfTransfers],
+    () => computeMonthlySeries(dateAndSourceFiltered, excludeSelfTransfers),
+    [dateAndSourceFiltered, excludeSelfTransfers],
   );
 
   const accountBreakdown = useMemo(
-    () => computeAccountBreakdown(filteredTransactions, files, excludeSelfTransfers),
-    [filteredTransactions, files, excludeSelfTransfers],
+    () => computeAccountBreakdown(dateAndSourceFiltered, files, excludeSelfTransfers),
+    [dateAndSourceFiltered, files, excludeSelfTransfers],
   );
 
-  // Handlers
+  const accountCards = useMemo(
+    () =>
+      computeAccountCardSummaries(
+        classifiedAll,
+        files,
+        activeDateRange,
+        excludeSelfTransfers,
+      ),
+    [classifiedAll, files, activeDateRange, excludeSelfTransfers],
+  );
+
+  const topMerchants = useMemo(
+    () => computeTopMerchants(dateAndSourceFiltered, excludeSelfTransfers, 6),
+    [dateAndSourceFiltered, excludeSelfTransfers],
+  );
+
+  const categorySummaries = useMemo(
+    () => computeCategoryBreakdown(dateAndSourceFiltered, excludeSelfTransfers),
+    [dateAndSourceFiltered, excludeSelfTransfers],
+  );
+
+  const cashflowMetrics = useMemo(
+    () =>
+      computeCashflowMetrics(
+        dateAndSourceFiltered,
+        excludeSelfTransfers,
+        activeDateRange,
+      ),
+    [dateAndSourceFiltered, excludeSelfTransfers, activeDateRange],
+  );
+
+  const duplicateAlerts = useMemo(
+    () => detectDuplicateCharges(dateAndSourceFiltered),
+    [dateAndSourceFiltered],
+  );
+
+  const recurringBills = useMemo(
+    () => detectRecurringBills(dateAndSourceFiltered),
+    [dateAndSourceFiltered],
+  );
+
+  const payees = useMemo(
+    () => aggregatePayees(dateAndSourceFiltered, excludeSelfTransfers),
+    [dateAndSourceFiltered, excludeSelfTransfers],
+  );
+
+  // Full-desk payee list (used for Link Pay autocomplete and drawer lookup right after logging)
+  const allPayees = useMemo(
+    () => aggregatePayees(classifiedAll, excludeSelfTransfers),
+    [classifiedAll, excludeSelfTransfers],
+  );
+
+  const activePayee = useMemo(
+    () =>
+      activePayeeKey
+        ? allPayees.find((p) => p.key === activePayeeKey) ??
+          payees.find((p) => p.key === activePayeeKey) ??
+          null
+        : null,
+    [activePayeeKey, allPayees, payees],
+  );
+
+  // Statement import handlers (always scoped to active desk)
   const handleFilesSelected = async (
     selectedFiles: File[],
     overrideSource?: AccountSource,
   ) => {
+    const targetDesk = deskMode;
     setIsParsing(true);
     try {
       const results = await Promise.all(
@@ -261,32 +497,32 @@ export function App() {
       const needMappingIds: string[] = [];
 
       for (const r of results) {
-        if (r.allSheetsData) {
-          newSheets[r.statement.id] = r.allSheetsData;
-        }
+        if (r.allSheetsData) newSheets[r.statement.id] = r.allSheetsData;
         if (r.statement.status === 'needs-mapping' && r.statement.rawTable) {
           needMappingIds.push(r.statement.id);
         }
       }
 
-      setFiles((prev) => [...prev, ...newStatements]);
-      setRawTransactions((prev) => [...prev, ...newTxns]);
+      setDesks((prev) => ({
+        ...prev,
+        [targetDesk]: {
+          ...prev[targetDesk],
+          files: [...prev[targetDesk].files, ...newStatements],
+          rawTransactions: [...prev[targetDesk].rawTransactions, ...newTxns],
+        },
+      }));
+
       if (Object.keys(newSheets).length > 0) {
-        setSheetsByFileId((prev) => ({ ...prev, ...newSheets }));
+        setSheetsByDesk((prev) => ({
+          ...prev,
+          [targetDesk]: { ...prev[targetDesk], ...newSheets },
+        }));
       }
       if (needMappingIds.length > 0) {
         setMapperQueue((prev) => {
           const existing = new Set(prev);
-          const additions = needMappingIds.filter((id) => !existing.has(id));
-          return [...prev, ...additions];
+          return [...prev, ...needMappingIds.filter((id) => !existing.has(id))];
         });
-      }
-
-      if (datePreset !== 'custom') {
-        const merged = [...rawTransactions, ...newTxns];
-        const nextRange = computePresetDates(datePreset, merged);
-        setCustomStart(nextRange.start);
-        setCustomEnd(nextRange.end);
       }
     } finally {
       setIsParsing(false);
@@ -294,26 +530,30 @@ export function App() {
   };
 
   const handleChangeFileSource = (fileId: string, source: AccountSource) => {
-    setFiles((prev) => prev.map((f) => (f.id === fileId ? { ...f, source } : f)));
-    setRawTransactions((prev) =>
-      prev.map((t) => (t.fileId === fileId ? { ...t, source } : t)),
-    );
+    updateActiveDesk((curr) => ({
+      ...curr,
+      files: curr.files.map((f) => (f.id === fileId ? { ...f, source } : f)),
+      rawTransactions: curr.rawTransactions.map((t) =>
+        t.fileId === fileId ? { ...t, source } : t,
+      ),
+    }));
   };
 
   const handleRemoveFile = (fileId: string) => {
-    setFiles((prev) => prev.filter((f) => f.id !== fileId));
-    setRawTransactions((prev) => prev.filter((t) => t.fileId !== fileId));
-    setSheetsByFileId((prev) => {
-      const next = { ...prev };
-      delete next[fileId];
-      return next;
+    updateActiveDesk((curr) => ({
+      ...curr,
+      files: curr.files.filter((f) => f.id !== fileId),
+      rawTransactions: curr.rawTransactions.filter((t) => t.fileId !== fileId),
+    }));
+    setSheetsByDesk((prev) => {
+      const nextDeskSheets = { ...prev[deskMode] };
+      delete nextDeskSheets[fileId];
+      return { ...prev, [deskMode]: nextDeskSheets };
     });
     setMapperQueue((prev) => prev.filter((id) => id !== fileId));
   };
 
-  const advanceMapperQueue = () => {
-    setMapperQueue((prev) => prev.slice(1));
-  };
+  const advanceMapperQueue = () => setMapperQueue((prev) => prev.slice(1));
 
   const handleApplyMapping = (table: RawTableData, mapping: ColumnMapping) => {
     if (!mapperFileId) return;
@@ -326,48 +566,91 @@ export function App() {
       mapping,
     );
 
-    setFiles((prev) => prev.map((f) => (f.id === mapperFileId ? updatedStmt : f)));
-    setRawTransactions((prev) => [
-      ...prev.filter((t) => t.fileId !== mapperFileId),
-      ...updatedTxns,
-    ]);
+    updateActiveDesk((curr) => ({
+      ...curr,
+      files: curr.files.map((f) => (f.id === mapperFileId ? updatedStmt : f)),
+      rawTransactions: [
+        ...curr.rawTransactions.filter((t) => t.fileId !== mapperFileId),
+        ...updatedTxns,
+      ],
+    }));
     advanceMapperQueue();
   };
 
-  const handleLoadSampleData = () => {
-    const sample = buildSampleDataset();
-    setFiles(sample.files);
-    setRawTransactions(sample.transactions);
-    setSheetsByFileId({});
-    setManualOverrides({});
-    setProfile((prev) => {
-      // Populate demo identity if user hasn't configured their own yet, while keeping custom keywords merged
-      const mergedKeywords = Array.from(
-        new Set([...sample.profile.keywords, ...prev.keywords]),
-      );
+  // Log instant / UPI / SMS-parsed payment strictly into the active desk
+  const handleLogLinkedPayment = (payment: NewLinkedPaymentInput) => {
+    const virtualFileId = `linked-pay-${payment.source}`;
+    const virtualFileName = `Linked Payments (${ACCOUNT_SOURCE_LABELS[payment.source]})`;
+    const prefix = payment.type === 'credit' ? 'UPI/CR' : 'UPI/DR';
+    const descParts = [prefix, payment.payeeName];
+    if (payment.upiId) descParts.push(payment.upiId);
+    if (payment.note && payment.note !== payment.payeeName) {
+      descParts.push(payment.note);
+    }
+    const description = descParts.join('/');
+
+    const newTxn: RawTransaction = {
+      id: `lp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      fileId: virtualFileId,
+      fileName: virtualFileName,
+      source: payment.source,
+      date: payment.date,
+      description,
+      debit: payment.type === 'debit' ? payment.amount : 0,
+      credit: payment.type === 'credit' ? payment.amount : 0,
+      originalRowIndex: Date.now(),
+      rawDateText: payment.date,
+      categoryHint: payment.category,
+    };
+
+    updateActiveDesk((curr) => {
+      const existingFile = curr.files.find((f) => f.id === virtualFileId);
+      const nextFiles: StatementFile[] = existingFile
+        ? curr.files.map((f) =>
+            f.id === virtualFileId
+              ? { ...f, transactionCount: f.transactionCount + 1 }
+              : f,
+          )
+        : [
+            ...curr.files,
+            {
+              id: virtualFileId,
+              name: virtualFileName,
+              size: 0,
+              fileType: 'csv',
+              source: payment.source,
+              uploadedAt: Date.now(),
+              status: 'parsed',
+              transactionCount: 1,
+              parseMethod: 'manual',
+            },
+          ];
+
       return {
-        name: prev.name.trim() ? prev.name : sample.profile.name,
-        phones: prev.phones.length > 0 ? prev.phones : sample.profile.phones,
-        upiIds: prev.upiIds.length > 0 ? prev.upiIds : sample.profile.upiIds,
-        keywords: mergedKeywords,
-        mirrorWindowDays: prev.mirrorWindowDays,
+        ...curr,
+        files: nextFiles,
+        rawTransactions: [newTxn, ...curr.rawTransactions],
       };
     });
-    setSelectedSources([]);
-    setSearchQuery('');
-    setExcludeSelfTransfers(true);
-    setDatePreset('full-year');
-    const range = computePresetDates('full-year', sample.transactions);
-    setCustomStart(range.start);
-    setCustomEnd(range.end);
   };
 
-  const handleClearAll = () => {
-    setFiles([]);
-    setRawTransactions([]);
-    setSheetsByFileId({});
-    setManualOverrides({});
+  // Explicit Demo/Real reset actions (never affect the opposite desk!)
+  const handleResetDemoSandbox = () => {
+    setDesks((prev) => ({ ...prev, demo: createFreshDemoDesk() }));
+    setSheetsByDesk((prev) => ({ ...prev, demo: {} }));
+    setActivePayeeKey(null);
     setSelectedSources([]);
+    setSelectedCategory('all');
+    setSearchQuery('');
+    setDatePreset('full-year');
+  };
+
+  const handleClearRealDesk = () => {
+    setDesks((prev) => ({ ...prev, real: createEmptyRealDesk() }));
+    setSheetsByDesk((prev) => ({ ...prev, real: {} }));
+    setActivePayeeKey(null);
+    setSelectedSources([]);
+    setSelectedCategory('all');
     setSearchQuery('');
     setMapperQueue([]);
   };
@@ -377,231 +660,107 @@ export function App() {
       setSelectedSources([]);
       return;
     }
-    setSelectedSources((prev) => {
-      if (prev.includes(source)) {
-        return prev.filter((s) => s !== source);
-      }
-      return [...prev, source];
-    });
+    setSelectedSources((prev) =>
+      prev.includes(source) ? prev.filter((s) => s !== source) : [...prev, source],
+    );
   };
 
   const handleToggleSelfTransfer = (txn: ClassifiedTransaction) => {
     const nextOverride: ManualOverrideValue =
       txn.status === 'self-transfer' ? 'include' : 'self-transfer';
-    setManualOverrides((prev) => ({
-      ...prev,
-      [txn.id]: nextOverride,
+    updateActiveDesk((curr) => ({
+      ...curr,
+      manualOverrides: { ...curr.manualOverrides, [txn.id]: nextOverride },
     }));
   };
 
   const handleResetOverride = (txnId: string) => {
-    setManualOverrides((prev) => {
-      const next = { ...prev };
+    updateActiveDesk((curr) => {
+      const next = { ...curr.manualOverrides };
       delete next[txnId];
-      return next;
+      return { ...curr, manualOverrides: next };
     });
   };
+
+  const handleExcludeDuplicate = (txnId: string) => {
+    updateActiveDesk((curr) => ({
+      ...curr,
+      manualOverrides: { ...curr.manualOverrides, [txnId]: 'self-transfer' },
+    }));
+  };
+
+  const handleChangeProfile = (nextProfile: SelfTransferProfile) => {
+    updateActiveDesk((curr) => ({ ...curr, profile: nextProfile }));
+  };
+
+  const handleClearPrefill = useCallback(() => setLinkPayPrefill(null), []);
 
   const mapperStatement = mapperFileId
     ? files.find((f) => f.id === mapperFileId) ?? null
     : null;
 
   const hasData = rawTransactions.length > 0;
+  const storageBytes = storageBytesByDesk[deskMode];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#090d16] dark:text-slate-100">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-[#090d16]/85">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="h-5 w-5"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 7h12" />
-                <path d="M13 4l3 3-3 3" />
-                <path d="M20 17H8" />
-                <path d="M11 14l-3 3 3 3" />
-              </svg>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                  FinSweep
-                </h1>
-                <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 md:inline-flex md:items-center md:gap-1 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300">
-                  <Lock className="h-2.5 w-2.5" />
-                  100% Local Processing — Your statements never leave your browser.
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Indian Bank, PhonePe &amp; Slice expense analyzer with self-transfer deduplication
-              </p>
-            </div>
-          </div>
+    <div className="min-h-screen text-slate-100">
+      <Sidebar
+        activeView={activeView}
+        onSelectView={setActiveView}
+        statementCount={files.length}
+        payeeCount={payees.length}
+        alertCount={duplicateAlerts.length}
+        hasData={hasData}
+        onPrintReport={() => window.print()}
+      />
 
-          {/* Actions */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleLoadSampleData}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/70"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Load Sample Data</span>
-              <span className="sm:hidden">Sample</span>
-            </button>
-
-            {files.length > 0 && (
-              <button
-                type="button"
-                onClick={handleClearAll}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-rose-900 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
-                title="Clear all uploaded statements"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Clear</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setIsDark((d) => !d)}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            >
-              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile privacy badge */}
-        <div className="border-t border-emerald-200/60 bg-emerald-50/70 px-4 py-1.5 text-center md:hidden dark:border-emerald-900/50 dark:bg-emerald-950/30">
-          <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-            <Lock className="h-2.5 w-2.5 shrink-0" />
-            100% Local Processing — Your statements never leave your browser.
-          </p>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
-        {/* Upload Dropzone */}
-        <UploadZone
-          files={files}
-          isParsing={isParsing}
-          onFilesSelected={handleFilesSelected}
-          onChangeFileSource={handleChangeFileSource}
-          onRemoveFile={handleRemoveFile}
-          onOpenMapper={(id) =>
-            setMapperQueue((prev) => [id, ...prev.filter((existing) => existing !== id)])
-          }
-          onLoadSampleData={handleLoadSampleData}
-        />
-
-        {/* Self-Transfer Profile Config */}
-        <SelfTransferConfig
-          profile={profile}
+      {/* Main Content Shell offset by 68px slim sidebar on md+ */}
+      <div className="min-h-screen pb-20 md:pb-8 md:pl-[68px]">
+        <TopBar
+          activeView={activeView}
+          deskMode={deskMode}
+          onSwitchDesk={handleSwitchDesk}
+          realTxnCount={desks.real.rawTransactions.length}
+          demoTxnCount={desks.demo.rawTransactions.length}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          activeDateRange={activeDateRange}
+          hasData={hasData}
           stats={kpiStats}
-          onChangeProfile={setProfile}
-          defaultOpen={!hasData}
+          duplicateAlerts={duplicateAlerts}
+          recurringBills={recurringBills}
+          profile={profile}
+          onOpenRules={() => setActiveView('rules')}
+          onInspectDuplicates={() => setActiveView('analytics')}
         />
 
-        {/* Filter & Mode Toolbar */}
-        {hasData && (
-          <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900/70">
-            {/* Row 1: Expense Mode Toggle + Search */}
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              {/* Segmented mode toggle */}
-              <div
-                className="inline-flex w-full flex-col gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-auto sm:flex-row dark:border-slate-700/80 dark:bg-slate-950"
-                role="group"
-                aria-label="Self-transfer calculation mode"
-              >
-                <button
-                  type="button"
-                  onClick={() => setExcludeSelfTransfers(true)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    excludeSelfTransfers
-                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-800 dark:text-indigo-300'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                  }`}
-                >
-                  Exclude Self-Transfers (True Expense Mode)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setExcludeSelfTransfers(false)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    !excludeSelfTransfers
-                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                  }`}
-                >
-                  Raw Statement Totals
-                </button>
-              </div>
-
-              {/* Search */}
-              <div className="relative w-full lg:w-80">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search merchant, narration, UPI…"
-                  aria-label="Search transactions"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-8 pl-9 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                    aria-label="Clear search"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Row 2: Date Presets + Custom Picker + Account Filter Pills */}
-            <div className="flex flex-col gap-3 border-t border-slate-100 pt-3 xl:flex-row xl:items-center xl:justify-between dark:border-slate-800/80">
-              {/* Date controls */}
+        <main className="no-print mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+          {/* Shared Compact Filter Bar (Ledger & Analytics) */}
+          {hasData && (activeView === 'ledger' || activeView === 'analytics') && (
+            <section className="glass-card flex flex-col gap-3 rounded-2xl p-4 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex flex-wrap items-center gap-2">
-                <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                <div className="flex flex-wrap items-center gap-1">
-                  {(
-                    [
-                      { key: 'full-year', label: 'Full Year' },
-                      { key: 'last-30', label: 'Last 30 Days' },
-                      { key: 'this-quarter', label: 'This Quarter' },
-                      { key: 'this-month', label: 'This Month' },
-                    ] as { key: Exclude<DatePreset, 'custom'>; label: string }[]
-                  ).map((p) => (
-                    <button
-                      key={p.key}
-                      type="button"
-                      onClick={() => handleSelectPreset(p.key)}
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                        datePreset === p.key
-                          ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-500/80 dark:bg-indigo-950/60 dark:text-indigo-300'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+                <Calendar className="h-3.5 w-3.5 shrink-0 text-[#c084fc]" />
+                {(
+                  [
+                    { key: 'full-year', label: 'Full Year' },
+                    { key: 'last-30', label: 'Last 30 Days' },
+                    { key: 'this-quarter', label: 'This Quarter' },
+                    { key: 'this-month', label: 'This Month' },
+                  ] as { key: Exclude<DatePreset, 'custom'>; label: string }[]
+                ).map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => handleSelectPreset(p.key)}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                      datePreset === p.key
+                        ? 'border-[#c084fc]/60 bg-[#a855f7]/25 text-white'
+                        : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
 
                 <div className="flex items-center gap-1.5 text-xs">
                   <input
@@ -609,88 +768,366 @@ export function App() {
                     value={activeDateRange.start}
                     onChange={(e) => handleCustomDateChange('start', e.target.value)}
                     aria-label="Start date"
-                    className="font-money rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                    className="font-money rounded-full border border-white/10 bg-[#171422] px-2.5 py-1 text-[11px] text-slate-200 outline-none focus:border-[#a855f7]"
                   />
-                  <span className="text-slate-400">to</span>
+                  <span className="text-slate-500">–</span>
                   <input
                     type="date"
                     value={activeDateRange.end}
                     onChange={(e) => handleCustomDateChange('end', e.target.value)}
                     aria-label="End date"
-                    className="font-money rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                    className="font-money rounded-full border border-white/10 bg-[#171422] px-2.5 py-1 text-[11px] text-slate-200 outline-none focus:border-[#a855f7]"
                   />
                 </div>
               </div>
 
-              {/* Account Multi-select Pills */}
               <div className="flex flex-wrap items-center gap-1.5">
-                <Filter className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <Filter className="h-3.5 w-3.5 shrink-0 text-[#22d3ee]" />
                 <button
                   type="button"
                   onClick={() => handleToggleAccountFilter('all')}
-                  className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                     selectedSources.length === 0
-                      ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                      ? 'border-white/30 bg-white/15 text-white'
+                      : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
                   }`}
                 >
                   All Accounts
                 </button>
-                {AVAILABLE_ACCOUNT_FILTERS.filter(
-                  (src) =>
-                    src !== 'other' ||
-                    files.some((f) => f.source === 'other') ||
-                    selectedSources.includes('other'),
-                ).map((src) => {
+                {AVAILABLE_ACCOUNT_FILTERS.map((src) => {
                   const active = selectedSources.includes(src);
                   return (
                     <button
                       key={src}
                       type="button"
                       onClick={() => handleToggleAccountFilter(src)}
-                      className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                         active
-                          ? 'border-indigo-500 bg-indigo-600 text-white dark:border-indigo-400 dark:bg-indigo-500'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                          ? 'border-[#22d3ee]/60 bg-cyan-500/20 text-cyan-100'
+                          : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
                       }`}
                     >
                       {ACCOUNT_SOURCE_SHORT[src]}
                     </button>
                   );
                 })}
+
+                {activeView === 'ledger' && (
+                  <select
+                    value={selectedCategory}
+                    onChange={(e) =>
+                      setSelectedCategory(e.target.value as SpendingCategory | 'all')
+                    }
+                    aria-label="Filter by spending category"
+                    className="rounded-full border border-white/10 bg-[#171422] px-3 py-1 text-[11px] font-semibold text-slate-200 outline-none focus:border-[#a855f7]"
+                  >
+                    <option value="all">All Categories</option>
+                    {ALL_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setExcludeSelfTransfers((v) => !v)}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                    excludeSelfTransfers
+                      ? 'border-[#c084fc]/60 bg-[#a855f7]/25 text-purple-100'
+                      : 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+                  }`}
+                >
+                  {excludeSelfTransfers ? 'True Expense Mode' : 'Raw Totals'}
+                </button>
               </div>
+            </section>
+          )}
+
+          {/* VIEW 1: HOME */}
+          {activeView === 'home' && (
+            <div className="space-y-5">
+              <HeroSection
+                deskMode={deskMode}
+                hasData={hasData}
+                stats={kpiStats}
+                transactions={dateAndSourceFiltered}
+                activeDateRange={activeDateRange}
+                excludeSelfTransfers={excludeSelfTransfers}
+                onUploadClick={() => setActiveView('statements')}
+                onOpenLinkPay={() => setActiveView('linkpay')}
+                onSwitchToDemo={() => handleSwitchDesk('demo')}
+              />
+
+              <AccountSparklines
+                cards={accountCards}
+                selectedSources={selectedSources}
+                onSelectSource={handleToggleAccountFilter}
+              />
+
+              <QuickPayeesRow
+                payees={payees}
+                onSelectPayee={(key) => setActivePayeeKey(key)}
+                onViewAll={() => setActiveView('payees')}
+                onQuickPay={() => setActiveView('linkpay')}
+              />
+
+              <BentoGrid
+                monthlySeries={monthlySeries}
+                stats={kpiStats}
+                profile={profile}
+                excludeSelfTransfers={excludeSelfTransfers}
+                topMerchants={topMerchants}
+                categorySummaries={categorySummaries}
+                onToggleExcludeSelfTransfers={setExcludeSelfTransfers}
+                onChangeProfile={handleChangeProfile}
+                onSearchMerchant={(merchant) => {
+                  setSearchQuery(merchant);
+                  setActiveView('ledger');
+                }}
+              />
             </div>
-          </section>
-        )}
+          )}
 
-        {/* Executive Dashboard KPIs + Charts + Ledger */}
-        {hasData && (
-          <>
-            <DashboardKPIs
+          {/* VIEW 2: PAYEES */}
+          {activeView === 'payees' && (
+            <PayeesView
+              payees={payees}
+              onSelectPayee={(key) => setActivePayeeKey(key)}
+              onQuickAddPayment={() => setActiveView('linkpay')}
+            />
+          )}
+
+          {/* VIEW 3: LINK PAY */}
+          {activeView === 'linkpay' && (
+            <LinkPayView
+              deskMode={deskMode}
+              existingPayees={allPayees}
+              prefill={linkPayPrefill}
+              onClearPrefill={handleClearPrefill}
+              onLogPayment={handleLogLinkedPayment}
+              onOpenPayee={(name) => {
+                const key = normalizePayeeName(name).toLowerCase();
+                setActivePayeeKey(key);
+              }}
+            />
+          )}
+
+          {/* VIEW 4: STATEMENTS */}
+          {activeView === 'statements' && (
+            <div className="space-y-5">
+              <UploadZone
+                files={files}
+                isParsing={isParsing}
+                onFilesSelected={handleFilesSelected}
+                onChangeFileSource={handleChangeFileSource}
+                onRemoveFile={handleRemoveFile}
+                onOpenMapper={(id) =>
+                  setMapperQueue((prev) => [id, ...prev.filter((e) => e !== id)])
+                }
+                onLoadSampleData={() => handleSwitchDesk('demo')}
+              />
+
+              {hasData && (
+                <DashboardKPIs
+                  stats={kpiStats}
+                  excludeSelfTransfers={excludeSelfTransfers}
+                />
+              )}
+            </div>
+          )}
+
+          {/* VIEW 5: LEDGER */}
+          {activeView === 'ledger' && (
+            <div className="space-y-5">
+              {!hasData ? (
+                <div className="glass-card flex flex-col items-center justify-center rounded-2xl px-6 py-16 text-center">
+                  <Sparkles className="mb-3 h-7 w-7 text-[#c084fc]" />
+                  <h2 className="text-base font-semibold text-white">
+                    No transactions in {deskMode === 'real' ? 'Real Desk' : 'Demo Desk'}
+                  </h2>
+                  <p className="mt-1 max-w-sm text-xs text-slate-400">
+                    Upload your real statements, record a quick payment via Link Pay, or switch
+                    to the isolated Demo Desk to explore mock data.
+                  </p>
+                  <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveView('statements')}
+                      className="glow-violet rounded-full bg-gradient-to-r from-[#a855f7] to-[#6366f1] px-4 py-2 text-xs font-bold text-white"
+                    >
+                      Upload Statements
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveView('linkpay')}
+                      className="rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white"
+                    >
+                      Log Payment
+                    </button>
+                    {deskMode === 'real' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSwitchDesk('demo')}
+                        className="rounded-full border border-purple-500/40 bg-purple-500/15 px-4 py-2 text-xs font-semibold text-purple-200"
+                      >
+                        Try Demo Desk
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <DashboardKPIs
+                    stats={kpiStats}
+                    excludeSelfTransfers={excludeSelfTransfers}
+                  />
+                  <TransactionTable
+                    transactions={ledgerFiltered}
+                    onToggleSelfTransfer={handleToggleSelfTransfer}
+                    onResetOverride={handleResetOverride}
+                    excludeSelfTransfers={excludeSelfTransfers}
+                    onPrintReport={() => window.print()}
+                  />
+                </>
+              )}
+            </div>
+          )}
+
+          {/* VIEW 6: ANALYTICS */}
+          {activeView === 'analytics' && (
+            <AnalyticsView
               stats={kpiStats}
+              cashflowMetrics={cashflowMetrics}
               monthlySeries={monthlySeries}
+              categorySummaries={categorySummaries}
               accountBreakdown={accountBreakdown}
+              recurringBills={recurringBills}
+              duplicateAlerts={duplicateAlerts}
               excludeSelfTransfers={excludeSelfTransfers}
-              isDark={isDark}
+              onFilterCategoryInLedger={(cat) => {
+                setSelectedCategory(cat);
+                setActiveView('ledger');
+              }}
+              onExcludeDuplicateTxn={handleExcludeDuplicate}
+              onPrintReport={() => window.print()}
             />
+          )}
 
-            <TransactionTable
-              transactions={filteredTransactions}
-              onToggleSelfTransfer={handleToggleSelfTransfer}
-              onResetOverride={handleResetOverride}
-              excludeSelfTransfers={excludeSelfTransfers}
-            />
-          </>
-        )}
-      </main>
+          {/* VIEW 7: RULES & STORAGE */}
+          {activeView === 'rules' && (
+            <div className="space-y-5">
+              <SelfTransferConfig
+                profile={profile}
+                stats={kpiStats}
+                onChangeProfile={handleChangeProfile}
+                defaultOpen={true}
+              />
 
-      {/* Footer */}
-      <footer className="mt-8 border-t border-slate-200/70 py-5 text-center text-[11px] text-slate-400 dark:border-slate-800/70 dark:text-slate-500">
-        <p className="inline-flex items-center gap-1.5">
-          <Lock className="h-3 w-3" />
-          FinSweep runs 100% client-side using SheetJS &amp; PDF.js — zero uploads, zero tracking, zero external servers.
-        </p>
-      </footer>
+              <section className="glass-card rounded-2xl p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
+                      <Database className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">
+                        Isolated Desk Storage (
+                        {deskMode === 'real' ? 'Real Desk' : 'Demo Desk'})
+                      </h3>
+                      <p className="mt-0.5 max-w-xl text-xs text-slate-400">
+                        {deskMode === 'real' ? (
+                          <>
+                            Real data is stored strictly under{' '}
+                            <code className="text-emerald-300">finsweep_real_*</code> (~
+                            {(storageBytes / 1024).toFixed(1)} KB used). Demo transactions can
+                            never mix with your real statements.
+                          </>
+                        ) : (
+                          <>
+                            Sandbox data is stored strictly under{' '}
+                            <code className="text-purple-300">finsweep_demo_*</code> (~
+                            {(storageBytes / 1024).toFixed(1)} KB used). Resetting the sandbox
+                            never affects your Real Desk.
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={!hasData}
+                      onClick={() =>
+                        exportTransactionsToCsv(classifiedAll, `finsweep-${deskMode}-backup`)
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white transition hover:border-[#22d3ee]/50 disabled:opacity-40"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[#22d3ee]" />
+                      Export Backup CSV
+                    </button>
+
+                    {deskMode === 'demo' ? (
+                      <button
+                        type="button"
+                        onClick={handleResetDemoSandbox}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/40 bg-purple-500/20 px-4 py-2 text-xs font-semibold text-purple-100 transition hover:bg-purple-500/35"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Reset Demo Sandbox
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!hasData && files.length === 0}
+                        onClick={handleClearRealDesk}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/35 bg-rose-500/15 px-4 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Clear Real Desk Data
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </section>
+            </div>
+          )}
+
+          <footer className="pt-2 text-center text-[11px] text-slate-500">
+            <p className="inline-flex items-center gap-1.5">
+              <Lock className="h-3 w-3 text-emerald-400/80" />
+              100% Local Processing — Your statements never leave your browser.
+            </p>
+          </footer>
+        </main>
+      </div>
+
+      {/* Payee Slide-Over Detail Drawer */}
+      {activePayee && (
+        <PayeeDrawer
+          payee={activePayee}
+          onClose={() => setActivePayeeKey(null)}
+          onRecordPayment={(prefill) => {
+            setActivePayeeKey(null);
+            setLinkPayPrefill(prefill);
+            setActiveView('linkpay');
+          }}
+        />
+      )}
+
+      {/* Printable Report */}
+      <PrintReport
+        activeDateRange={activeDateRange}
+        excludeSelfTransfers={excludeSelfTransfers}
+        stats={kpiStats}
+        cashflowMetrics={cashflowMetrics}
+        accountBreakdown={accountBreakdown}
+        categorySummaries={categorySummaries}
+        recurringBills={recurringBills}
+        duplicateAlerts={duplicateAlerts}
+      />
 
       {/* Column Mapper Modal */}
       {mapperStatement && mapperStatement.rawTable && (

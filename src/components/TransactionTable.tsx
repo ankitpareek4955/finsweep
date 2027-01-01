@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeftRight,
   ArrowUp,
@@ -7,6 +8,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Printer,
+  Repeat,
   RotateCcw,
 } from 'lucide-react';
 import {
@@ -15,10 +18,18 @@ import {
   type ClassifiedTransaction,
   type TransactionStatus,
 } from '../types';
+import { CATEGORY_META } from '../utils/categorizer';
 import { formatDisplayDate, formatINR } from '../utils/formatters';
 import { exportTransactionsToCsv } from '../utils/parsers';
 
-type SortField = 'date' | 'source' | 'description' | 'credit' | 'debit' | 'status';
+type SortField =
+  | 'date'
+  | 'source'
+  | 'category'
+  | 'description'
+  | 'credit'
+  | 'debit'
+  | 'status';
 type SortDirection = 'asc' | 'desc';
 type StatusTab = 'all' | TransactionStatus;
 
@@ -27,16 +38,14 @@ interface TransactionTableProps {
   onToggleSelfTransfer: (txn: ClassifiedTransaction) => void;
   onResetOverride: (txnId: string) => void;
   excludeSelfTransfers: boolean;
+  onPrintReport?: () => void;
 }
 
 const SOURCE_PILL_STYLES: Record<AccountSource, string> = {
-  bank: 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/60',
-  phonepe:
-    'bg-purple-50 text-purple-700 border-purple-200/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/60',
-  slice:
-    'bg-orange-50 text-orange-700 border-orange-200/80 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800/60',
-  other:
-    'bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/60',
+  bank: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/25',
+  phonepe: 'bg-purple-500/15 text-purple-300 border-purple-500/25',
+  slice: 'bg-rose-500/15 text-rose-300 border-rose-500/25',
+  other: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25',
 };
 
 const PAGE_SIZE = 50;
@@ -46,6 +55,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
   onToggleSelfTransfer,
   onResetOverride,
   excludeSelfTransfers,
+  onPrintReport,
 }) => {
   const [sortField, setSortField] = useState<SortField>('date');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
@@ -81,6 +91,8 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
         }
         case 'source':
           return a.source.localeCompare(b.source) * dir;
+        case 'category':
+          return a.category.localeCompare(b.category) * dir;
         case 'description':
           return a.description.localeCompare(b.description) * dir;
         case 'credit':
@@ -121,44 +133,49 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       return <ArrowUpDown className="h-3 w-3 opacity-35" />;
     }
     return sortDir === 'asc' ? (
-      <ArrowUp className="h-3 w-3 text-indigo-500" />
+      <ArrowUp className="h-3 w-3 text-[#c084fc]" />
     ) : (
-      <ArrowDown className="h-3 w-3 text-indigo-500" />
+      <ArrowDown className="h-3 w-3 text-[#c084fc]" />
     );
   };
 
-  const handleExport = () => {
-    exportTransactionsToCsv(sorted);
-  };
-
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
-      {/* Header & Controls */}
-      <div className="flex flex-col gap-3 border-b border-slate-200/80 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-slate-800">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Transaction Ledger
-            </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Click any status pill to override Expense/Income ↔ Self-Transfer instantly
-            </p>
-          </div>
+    <section className="glass-card overflow-hidden rounded-2xl">
+      {/* Header & Exports */}
+      <div className="flex flex-col gap-3 border-b border-white/[0.07] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="text-sm font-semibold text-white">Normalized Transaction Ledger</h3>
+          <p className="text-[11px] text-slate-400">
+            Click any status pill to toggle Expense/Income ↔ Self-Transfer instantly
+          </p>
         </div>
 
-        <button
-          type="button"
-          disabled={sorted.length === 0}
-          onClick={handleExport}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-        >
-          <Download className="h-3.5 w-3.5" />
-          Export Cleaned Summary ({sorted.length})
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onPrintReport && (
+            <button
+              type="button"
+              disabled={sorted.length === 0}
+              onClick={onPrintReport}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#22d3ee]/50 hover:text-white disabled:opacity-40"
+            >
+              <Printer className="h-3.5 w-3.5 text-[#22d3ee]" />
+              Print Report
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={sorted.length === 0}
+            onClick={() => exportTransactionsToCsv(sorted)}
+            className="glow-violet inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#a855f7] to-[#6366f1] px-4 py-2 text-xs font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV ({sorted.length})
+          </button>
+        </div>
       </div>
 
-      {/* Status Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200/70 bg-slate-50/60 px-4 py-2.5 sm:px-5 dark:border-slate-800 dark:bg-slate-950/30">
+      {/* Status Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.06] bg-black/20 px-5 py-2.5">
         {(
           [
             { key: 'all', label: 'All' },
@@ -173,16 +190,16 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
               key={tab.key}
               type="button"
               onClick={() => setStatusTab(tab.key)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
                 active
                   ? tab.key === 'self-transfer'
-                    ? 'border-violet-400 bg-violet-100 text-violet-800 dark:border-violet-600 dark:bg-violet-950/70 dark:text-violet-200'
-                    : 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500/80 dark:bg-indigo-950/60 dark:text-indigo-200'
-                  : 'border-transparent bg-transparent text-slate-600 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800'
+                    ? 'border-[#c084fc]/50 bg-[#a855f7]/25 text-white'
+                    : 'border-white/20 bg-white/10 text-white'
+                  : 'border-transparent text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'
               }`}
             >
               <span>{tab.label}</span>
-              <span className="font-money rounded-full bg-white/80 px-1.5 py-0.2 text-[10px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+              <span className="font-money rounded-full bg-black/30 px-1.5 py-0.2 text-[10px] font-semibold text-slate-300">
                 {counts[tab.key]}
               </span>
             </button>
@@ -193,58 +210,67 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       {/* Table */}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-xs">
-          <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+          <thead className="border-b border-white/[0.08] bg-black/25 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
             <tr>
-              <th className="whitespace-nowrap px-4 py-2.5 sm:pl-5">
+              <th className="whitespace-nowrap px-5 py-3">
                 <button
                   type="button"
                   onClick={() => handleSort('date')}
-                  className="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200"
+                  className="inline-flex items-center gap-1 hover:text-white"
                 >
                   Date {renderSortIcon('date')}
                 </button>
               </th>
-              <th className="whitespace-nowrap px-3 py-2.5">
+              <th className="whitespace-nowrap px-3 py-3">
                 <button
                   type="button"
                   onClick={() => handleSort('source')}
-                  className="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200"
+                  className="inline-flex items-center gap-1 hover:text-white"
                 >
                   Source {renderSortIcon('source')}
                 </button>
               </th>
-              <th className="px-3 py-2.5">
+              <th className="whitespace-nowrap px-3 py-3">
+                <button
+                  type="button"
+                  onClick={() => handleSort('category')}
+                  className="inline-flex items-center gap-1 hover:text-white"
+                >
+                  Category {renderSortIcon('category')}
+                </button>
+              </th>
+              <th className="px-3 py-3">
                 <button
                   type="button"
                   onClick={() => handleSort('description')}
-                  className="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200"
+                  className="inline-flex items-center gap-1 hover:text-white"
                 >
                   Description {renderSortIcon('description')}
                 </button>
               </th>
-              <th className="whitespace-nowrap px-3 py-2.5 text-right">
+              <th className="whitespace-nowrap px-3 py-3 text-right">
                 <button
                   type="button"
                   onClick={() => handleSort('credit')}
-                  className="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200"
+                  className="inline-flex items-center gap-1 hover:text-white"
                 >
                   Credit {renderSortIcon('credit')}
                 </button>
               </th>
-              <th className="whitespace-nowrap px-3 py-2.5 text-right">
+              <th className="whitespace-nowrap px-3 py-3 text-right">
                 <button
                   type="button"
                   onClick={() => handleSort('debit')}
-                  className="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200"
+                  className="inline-flex items-center gap-1 hover:text-white"
                 >
                   Debit {renderSortIcon('debit')}
                 </button>
               </th>
-              <th className="whitespace-nowrap px-4 py-2.5 text-right sm:pr-5">
+              <th className="whitespace-nowrap px-5 py-3 text-right">
                 <button
                   type="button"
                   onClick={() => handleSort('status')}
-                  className="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200"
+                  className="inline-flex items-center gap-1 hover:text-white"
                 >
                   Status {renderSortIcon('status')}
                 </button>
@@ -252,10 +278,10 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+          <tbody className="divide-y divide-white/[0.05]">
             {pageRows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-12 text-center text-xs text-slate-400">
+                <td colSpan={7} className="px-4 py-12 text-center text-xs text-slate-400">
                   No transactions match your current filters.
                 </td>
               </tr>
@@ -263,46 +289,81 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
               pageRows.map((txn) => {
                 const isTransfer = txn.status === 'self-transfer';
                 const dimmed = isTransfer && excludeSelfTransfers;
+                const catMeta = CATEGORY_META[txn.category];
 
                 return (
                   <tr
                     key={txn.id}
-                    className={`group transition ${
+                    className={`transition ${
                       isTransfer
-                        ? 'bg-violet-50/35 hover:bg-violet-50/70 dark:bg-violet-950/15 dark:hover:bg-violet-950/30'
-                        : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/35'
+                        ? 'bg-[#a855f7]/[0.05] hover:bg-[#a855f7]/[0.1]'
+                        : txn.isPotentialDuplicate
+                          ? 'bg-rose-500/[0.06] hover:bg-rose-500/[0.11]'
+                          : 'hover:bg-white/[0.03]'
                     }`}
                   >
-                    <td className="font-money whitespace-nowrap px-4 py-3 text-slate-600 sm:pl-5 dark:text-slate-300">
+                    <td className="font-money whitespace-nowrap px-5 py-3 text-slate-300">
                       {formatDisplayDate(txn.date)}
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-3">
                       <span
-                        className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${SOURCE_PILL_STYLES[txn.source]}`}
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${SOURCE_PILL_STYLES[txn.source]}`}
                         title={txn.fileName}
                       >
                         {ACCOUNT_SOURCE_SHORT[txn.source]}
                       </span>
                     </td>
 
-                    <td className="max-w-[360px] px-3 py-3">
+                    <td className="whitespace-nowrap px-3 py-3">
+                      {txn.status === 'expense' ? (
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${catMeta.badgeClass}`}
+                        >
+                          {txn.category}
+                        </span>
+                      ) : txn.status === 'income' ? (
+                        <span className="inline-flex rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                          Inflow
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-slate-500">Internal</span>
+                      )}
+                    </td>
+
+                    <td className="max-w-[340px] px-3 py-3">
                       <p
                         className={`truncate font-medium ${
                           dimmed
-                            ? 'text-slate-500 line-through decoration-violet-400/70 dark:text-slate-400'
-                            : 'text-slate-800 dark:text-slate-100'
+                            ? 'text-slate-500 line-through decoration-[#a855f7]/60'
+                            : 'text-slate-100'
                         }`}
                         title={txn.description}
                       >
                         {txn.description}
                       </p>
 
-                      {txn.matchReasons.length > 0 && (
+                      {(txn.matchReasons.length > 0 ||
+                        txn.isPotentialDuplicate ||
+                        txn.isRecurring) && (
                         <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {txn.isPotentialDuplicate && (
+                            <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
+                              <AlertTriangle className="h-2.5 w-2.5" />
+                              Duplicate? (24h)
+                            </span>
+                          )}
+
+                          {txn.isRecurring && !txn.isPotentialDuplicate && (
+                            <span className="inline-flex items-center gap-1 rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-medium text-cyan-300">
+                              <Repeat className="h-2.5 w-2.5" />
+                              Recurring
+                            </span>
+                          )}
+
                           {txn.matchTypes.includes('mirror') && (
                             <span
-                              className="inline-flex items-center gap-1 rounded bg-violet-100/90 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-950/80 dark:text-violet-300"
+                              className="inline-flex items-center gap-1 rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-medium text-violet-200"
                               title={txn.matchReasons.join(' • ')}
                             >
                               <ArrowLeftRight className="h-2.5 w-2.5" />
@@ -319,12 +380,14 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                           )}
 
                           {txn.matchReasons
-                            .filter((r) => !r.startsWith('Mirror ') && !r.startsWith('Manually '))
+                            .filter(
+                              (r) => !r.startsWith('Mirror ') && !r.startsWith('Manually '),
+                            )
                             .slice(0, 1)
                             .map((reason) => (
                               <span
                                 key={reason}
-                                className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] text-slate-300"
                                 title={txn.matchReasons.join(' • ')}
                               >
                                 {reason}
@@ -332,7 +395,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                             ))}
 
                           {txn.isManualOverride && (
-                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
                               Manual
                             </span>
                           )}
@@ -344,9 +407,9 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                       className={`font-money whitespace-nowrap px-3 py-3 text-right font-semibold ${
                         txn.credit > 0
                           ? dimmed
-                            ? 'text-emerald-600/50 line-through dark:text-emerald-400/40'
-                            : 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-slate-300 dark:text-slate-700'
+                            ? 'text-emerald-400/40 line-through'
+                            : 'text-emerald-300'
+                          : 'text-slate-600'
                       }`}
                     >
                       {txn.credit > 0 ? formatINR(txn.credit) : '—'}
@@ -356,15 +419,15 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                       className={`font-money whitespace-nowrap px-3 py-3 text-right font-semibold ${
                         txn.debit > 0
                           ? dimmed
-                            ? 'text-rose-600/50 line-through dark:text-rose-400/40'
-                            : 'text-rose-700 dark:text-rose-400'
-                          : 'text-slate-300 dark:text-slate-700'
+                            ? 'text-cyan-400/40 line-through'
+                            : 'text-cyan-300'
+                          : 'text-slate-600'
                       }`}
                     >
                       {txn.debit > 0 ? formatINR(txn.debit) : '—'}
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3 text-right sm:pr-5">
+                    <td className="whitespace-nowrap px-5 py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
@@ -374,12 +437,12 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                               ? `Click to count as ${txn.credit > txn.debit ? 'Income' : 'Expense'}`
                               : 'Click to mark as Self-Transfer'
                           }
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition hover:scale-[1.03] active:scale-[0.98] ${
+                          className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition hover:scale-[1.03] active:scale-[0.98] ${
                             isTransfer
-                              ? 'border-violet-300 bg-violet-100 text-violet-800 hover:bg-violet-200 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-200 dark:hover:bg-violet-900/80'
+                              ? 'border-[#c084fc]/45 bg-[#a855f7]/25 text-purple-100 hover:bg-[#a855f7]/40'
                               : txn.status === 'income'
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60'
-                                : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-900/60'
+                                ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                                : 'border-cyan-500/35 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
                           }`}
                         >
                           {isTransfer
@@ -393,7 +456,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                           <button
                             type="button"
                             onClick={() => onResetOverride(txn.id)}
-                            className="rounded-md p-1 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            className="rounded-lg p-1 text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
                             title="Revert to auto-detection"
                             aria-label="Revert manual override"
                           >
@@ -410,38 +473,34 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
         </table>
       </div>
 
-      {/* Pagination Footer */}
+      {/* Pagination */}
       {sorted.length > PAGE_SIZE && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/60 px-4 py-3 text-xs text-slate-600 sm:px-5 dark:border-slate-800 dark:bg-slate-950/30 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] bg-black/20 px-5 py-3 text-xs text-slate-400">
           <span>
             Showing{' '}
-            <strong className="font-money text-slate-900 dark:text-slate-100">
+            <strong className="font-money text-white">
               {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, sorted.length)}
             </strong>{' '}
-            of{' '}
-            <strong className="font-money text-slate-900 dark:text-slate-100">
-              {sorted.length}
-            </strong>{' '}
-            transactions
+            of <strong className="font-money text-white">{sorted.length}</strong> transactions
           </span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-medium text-slate-200 transition hover:bg-white/[0.1] disabled:opacity-35"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Prev
             </button>
-            <span className="font-money px-2 font-medium">
+            <span className="font-money px-2 font-semibold text-white">
               {safePage} / {totalPages}
             </span>
             <button
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-medium text-slate-200 transition hover:bg-white/[0.1] disabled:opacity-35"
             >
               Next
               <ChevronRight className="h-3.5 w-3.5" />
