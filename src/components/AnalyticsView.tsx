@@ -62,18 +62,18 @@ const MonthlyBarTooltip: React.FC<BarTooltipProps> = ({ active, label, payload }
   const d = payload[0]?.payload;
   if (!d) return null;
   return (
-    <div className="min-w-[180px] rounded-xl border border-white/15 bg-[#191625]/95 p-3 text-xs shadow-2xl backdrop-blur-md">
-      <p className="mb-1.5 font-semibold text-white">{label}</p>
+    <div className="min-w-[170px] rounded-2xl border border-[#2C2C32] bg-[#141416] p-3 text-xs">
+      <p className="mb-1.5 font-bold text-white">{label}</p>
       <div className="space-y-1">
         <div className="flex justify-between gap-4">
-          <span className="text-purple-300">Credit</span>
-          <span className="font-money font-semibold text-white">
+          <span className="text-[#A3F055]">Credit</span>
+          <span className="font-money font-bold text-white">
             {formatINR(d.credit, false)}
           </span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="text-cyan-300">Debit</span>
-          <span className="font-money font-semibold text-white">
+          <span className="text-[#FF9F2E]">Debit</span>
+          <span className="font-money font-bold text-white">
             {formatINR(d.debit, false)}
           </span>
         </div>
@@ -92,9 +92,9 @@ const DonutTooltip: React.FC<DonutTooltipProps> = ({ active, payload }) => {
   const d = payload[0]?.payload;
   if (!d) return null;
   return (
-    <div className="rounded-xl border border-white/15 bg-[#191625]/95 px-3 py-2 text-xs shadow-2xl backdrop-blur-md">
-      <p className="font-semibold text-white">{d.category}</p>
-      <p className="font-money mt-0.5 text-slate-300">
+    <div className="rounded-xl border border-[#2C2C32] bg-[#141416] px-3 py-2 text-xs">
+      <p className="font-bold text-white">{d.category}</p>
+      <p className="font-money mt-0.5 text-[#C7C7CC]">
         {formatINR(d.amount, false)} ({d.sharePct.toFixed(1)}%)
       </p>
     </div>
@@ -121,111 +121,109 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Header action strip */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-white">Smart Cashflow Metrics</h2>
-          <p className="text-xs text-slate-400">
-            Computed over {cashflowMetrics.spanDays} day
-            {cashflowMetrics.spanDays === 1 ? '' : 's'} ({excludeSelfTransfers ? 'True Expense Mode' : 'Raw Mode'})
+          <h1 className="font-display text-3xl text-white">ANALYTICS &amp; INSIGHTS</h1>
+          <p className="text-xs text-[#8E8E93]">
+            {cashflowMetrics.spanDays} days span ·{' '}
+            {excludeSelfTransfers ? 'True Expense Mode' : 'Raw Mode'}
           </p>
         </div>
         <button
           type="button"
           onClick={onPrintReport}
-          className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white transition hover:border-[#c084fc]/50 hover:bg-white/[0.1]"
+          className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#0B0B0C] transition hover:bg-[#A3F055]"
         >
-          <Printer className="h-3.5 w-3.5 text-[#22d3ee]" />
+          <Printer className="h-3.5 w-3.5" />
           Print / Save PDF Report
         </button>
       </div>
 
-      {/* 4 Smart Cashflow Metric Cards */}
-      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="glass-card glass-card-hover rounded-2xl p-4">
+      {/* 4 Cashflow Metric Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="matte-card p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Savings Rate</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
-              <TrendingUp className="h-4 w-4" />
+            <span className="font-display text-xs tracking-wider text-[#8E8E93]">
+              SAVINGS RATE
             </span>
+            <TrendingUp className="h-4 w-4 text-[#A3F055]" />
           </div>
           <p
-            className={`font-money mt-3 text-2xl font-bold ${
+            className={`font-money mt-3 text-3xl font-bold ${
               cashflowMetrics.savingsRate !== null && cashflowMetrics.savingsRate >= 0
-                ? 'text-emerald-300'
-                : 'text-rose-300'
+                ? 'text-[#A3F055]'
+                : 'text-[#FF9F2E]'
             }`}
           >
             {cashflowMetrics.savingsRate !== null
               ? `${cashflowMetrics.savingsRate.toFixed(1)}%`
               : '—'}
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            (Credit − Debit) ÷ Credit
-          </p>
+          <p className="mt-1 text-[11px] text-[#8E8E93]">(Credit − Debit) ÷ Credit</p>
         </div>
 
-        <div className="glass-card glass-card-hover rounded-2xl p-4">
+        <div className="matte-card p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Daily Average Spend</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
-              <Gauge className="h-4 w-4" />
+            <span className="font-display text-xs tracking-wider text-[#8E8E93]">
+              DAILY AVG SPEND
             </span>
+            <Gauge className="h-4 w-4 text-white" />
           </div>
-          <p className="font-money mt-3 text-2xl font-bold text-white">
+          <p className="font-money mt-3 text-3xl font-bold text-white">
             {formatINR(cashflowMetrics.dailyAverageSpend, false)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Across {cashflowMetrics.spanDays} days active range
+          <p className="mt-1 text-[11px] text-[#8E8E93]">
+            Across {cashflowMetrics.spanDays} days
           </p>
         </div>
 
-        <div className="glass-card glass-card-hover rounded-2xl p-4">
+        <div className="matte-card p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Highest Spend Day</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/15 text-rose-300">
-              <Flame className="h-4 w-4" />
+            <span className="font-display text-xs tracking-wider text-[#8E8E93]">
+              HIGHEST SPEND DAY
             </span>
+            <Flame className="h-4 w-4 text-[#FF9F2E]" />
           </div>
-          <p className="font-money mt-3 text-2xl font-bold text-rose-300">
+          <p className="font-money mt-3 text-3xl font-bold text-[#FF9F2E]">
             {cashflowMetrics.highestSpendDay
               ? formatINR(cashflowMetrics.highestSpendDay.amount, false)
               : '₹0'}
           </p>
-          <p className="mt-1 truncate text-[11px] text-slate-400">
+          <p className="mt-1 truncate text-[11px] text-[#8E8E93]">
             {cashflowMetrics.highestSpendDay
               ? `${formatDisplayDate(cashflowMetrics.highestSpendDay.date)} · ${cashflowMetrics.highestSpendDay.topMerchant}`
               : 'No spend days'}
           </p>
         </div>
 
-        <div className="glass-card glass-card-hover rounded-2xl p-4">
+        <div className="matte-card p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Recurring Commitments</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
-              <Repeat className="h-4 w-4" />
+            <span className="font-display text-xs tracking-wider text-[#8E8E93]">
+              RECURRING / MONTH
             </span>
+            <Repeat className="h-4 w-4 text-[#A3F055]" />
           </div>
-          <p className="font-money mt-3 text-2xl font-bold text-[#d8b4fe]">
+          <p className="font-money mt-3 text-3xl font-bold text-white">
             {formatINR(recurringMonthlyTotal, false)}
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Est. monthly across {recurringBills.length} bill
-            {recurringBills.length === 1 ? '' : 's'}
+          <p className="mt-1 text-[11px] text-[#8E8E93]">
+            {recurringBills.length} detected bill{recurringBills.length === 1 ? '' : 's'}
           </p>
         </div>
       </div>
 
-      {/* Category Donut + Monthly Credit/Debit Bar Chart */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="glass-card rounded-2xl p-5 lg:col-span-5">
-          <div className="mb-3 flex items-center gap-2">
-            <PieChartIcon className="h-4 w-4 text-[#c084fc]" />
-            <h3 className="text-sm font-semibold text-white">Spending by Category</h3>
+      {/* Category Donut + Monthly Bar Chart */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="matte-card p-6 lg:col-span-5">
+          <div className="mb-4 flex items-center gap-2">
+            <PieChartIcon className="h-4 w-4 text-[#A3F055]" />
+            <h3 className="font-display text-sm tracking-wider text-[#8E8E93]">
+              SPENDING BY CATEGORY
+            </h3>
           </div>
 
           {categorySummaries.length === 0 ? (
-            <div className="flex h-[260px] items-center justify-center text-xs text-slate-400">
+            <div className="flex h-[260px] items-center justify-center text-xs text-[#8E8E93]">
               No categorized debits in range.
             </div>
           ) : (
@@ -240,7 +238,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                       innerRadius={62}
                       outerRadius={92}
                       paddingAngle={2.5}
-                      stroke="rgba(19,17,28,0.8)"
+                      stroke="#141416"
                       strokeWidth={2}
                     >
                       {categorySummaries.map((entry) => (
@@ -258,21 +256,19 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     key={cat.category}
                     type="button"
                     onClick={() => onFilterCategoryInLedger(cat.category)}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/[0.05] bg-white/[0.025] px-3 py-2 text-left text-xs transition hover:border-[#c084fc]/40 hover:bg-white/[0.06]"
+                    className="flex w-full items-center justify-between gap-2 rounded-2xl border border-[#222226] bg-[#0B0B0C] px-3.5 py-2 text-left text-xs transition hover:border-white"
                   >
                     <span className="inline-flex min-w-0 items-center gap-2">
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: cat.color }}
                       />
-                      <span className="truncate font-medium text-slate-100">
-                        {cat.category}
-                      </span>
-                      <span className="text-[10px] text-slate-500">({cat.count})</span>
+                      <span className="truncate font-semibold text-white">{cat.category}</span>
+                      <span className="text-[10px] text-[#8E8E93]">({cat.count})</span>
                     </span>
-                    <span className="font-money shrink-0 font-semibold text-white">
+                    <span className="font-money shrink-0 font-bold text-white">
                       {formatINR(cat.amount, false)}{' '}
-                      <span className="text-[10px] font-normal text-slate-400">
+                      <span className="text-[10px] font-normal text-[#8E8E93]">
                         {cat.sharePct.toFixed(1)}%
                       </span>
                     </span>
@@ -283,23 +279,22 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           )}
         </div>
 
-        {/* Monthly Bar Chart + Account Breakdown */}
-        <div className="space-y-4 lg:col-span-7">
-          <div className="glass-card rounded-2xl p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-5 lg:col-span-7">
+          <div className="matte-card p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-[#22d3ee]" />
-                <h3 className="text-sm font-semibold text-white">
-                  Monthly Credit vs. Debit
+                <BarChart3 className="h-4 w-4 text-[#FF9F2E]" />
+                <h3 className="font-display text-sm tracking-wider text-[#8E8E93]">
+                  MONTHLY CREDIT VS DEBIT
                 </h3>
               </div>
-              <div className="flex items-center gap-3 text-[11px] font-medium text-slate-400">
+              <div className="flex items-center gap-3 text-[11px] font-semibold text-[#8E8E93]">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-[#a855f7]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#A3F055]" />
                   Credit
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-[#22d3ee]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#FF9F2E]" />
                   Debit
                 </span>
               </div>
@@ -307,7 +302,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
             <div className="h-[250px] w-full">
               {monthlySeries.length === 0 ? (
-                <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                <div className="flex h-full items-center justify-center text-xs text-[#8E8E93]">
                   No data for chart.
                 </div>
               ) : (
@@ -320,36 +315,36 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      stroke="rgba(255,255,255,0.06)"
+                      stroke="#222226"
                     />
                     <XAxis
                       dataKey="label"
-                      tick={{ fontSize: 10, fill: '#94a3b8' }}
+                      tick={{ fontSize: 10, fill: '#8E8E93' }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       tickFormatter={(v: number) => formatINRCompact(v)}
-                      tick={{ fontSize: 10, fill: '#94a3b8' }}
+                      tick={{ fontSize: 10, fill: '#8E8E93' }}
                       axisLine={false}
                       tickLine={false}
                       width={56}
                     />
                     <Tooltip
-                      cursor={{ fill: 'rgba(168, 85, 247, 0.08)' }}
+                      cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                       content={<MonthlyBarTooltip />}
                     />
                     <Bar
                       dataKey="credit"
-                      fill="#a855f7"
-                      radius={[5, 5, 0, 0]}
-                      maxBarSize={28}
+                      fill="#A3F055"
+                      radius={[999, 999, 0, 0]}
+                      maxBarSize={24}
                     />
                     <Bar
                       dataKey="debit"
-                      fill="#22d3ee"
-                      radius={[5, 5, 0, 0]}
-                      maxBarSize={28}
+                      fill="#FF9F2E"
+                      radius={[999, 999, 0, 0]}
+                      maxBarSize={24}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -357,50 +352,52 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </div>
           </div>
 
-          <div className="glass-card rounded-2xl p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Landmark className="h-4 w-4 text-[#c084fc]" />
-              <h3 className="text-sm font-semibold text-white">Account-wise Breakdown</h3>
+          <div className="matte-card p-6">
+            <div className="mb-4 flex items-center gap-2">
+              <Landmark className="h-4 w-4 text-white" />
+              <h3 className="font-display text-sm tracking-wider text-[#8E8E93]">
+                ACCOUNT-WISE BREAKDOWN
+              </h3>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <tr className="border-b border-[#222226] text-[10px] font-bold uppercase tracking-wider text-[#8E8E93]">
                     <th className="pb-2.5 pr-2">Account</th>
                     <th className="pb-2.5 px-2 text-right">Credit</th>
                     <th className="pb-2.5 px-2 text-right">Debit</th>
                     <th className="pb-2.5 pl-2 text-right">Transfers</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-[#1E1E22]">
                   {accountBreakdown.map((row) => (
-                    <tr key={row.source} className="hover:bg-white/[0.03]">
-                      <td className="py-2.5 pr-2 font-semibold text-white">
+                    <tr key={row.source}>
+                      <td className="py-2.5 pr-2 font-bold text-white">
                         {ACCOUNT_SOURCE_SHORT[row.source]}
-                        <span className="ml-2 text-[10px] font-normal text-slate-400">
+                        <span className="ml-2 text-[10px] font-normal text-[#8E8E93]">
                           {row.transactionCount} txns
                         </span>
                       </td>
-                      <td className="font-money px-2 py-2.5 text-right text-emerald-300">
+                      <td className="font-money px-2 py-2.5 text-right font-semibold text-[#A3F055]">
                         {formatINR(row.credit, false)}
                       </td>
-                      <td className="font-money px-2 py-2.5 text-right text-cyan-300">
+                      <td className="font-money px-2 py-2.5 text-right font-semibold text-[#FF9F2E]">
                         {formatINR(row.debit, false)}
                       </td>
-                      <td className="font-money py-2.5 pl-2 text-right text-[#c084fc]">
+                      <td className="font-money py-2.5 pl-2 text-right font-bold text-white">
                         {row.transferCount}
                       </td>
                     </tr>
                   ))}
-                  <tr className="border-t border-white/15 font-bold">
+                  <tr className="border-t border-[#2E2E35] font-bold">
                     <td className="pt-2.5 pr-2 text-white">Total</td>
-                    <td className="font-money px-2 pt-2.5 text-right text-emerald-300">
+                    <td className="font-money px-2 pt-2.5 text-right text-[#A3F055]">
                       {formatINR(stats.totalCredit, false)}
                     </td>
-                    <td className="font-money px-2 pt-2.5 text-right text-cyan-300">
+                    <td className="font-money px-2 pt-2.5 text-right text-[#FF9F2E]">
                       {formatINR(stats.totalDebit, false)}
                     </td>
-                    <td className="font-money pt-2.5 pl-2 text-right text-[#c084fc]">
+                    <td className="font-money pt-2.5 pl-2 text-right text-white">
                       {stats.excludedCount}
                     </td>
                   </tr>
@@ -411,54 +408,49 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
       </div>
 
-      {/* Duplicate Charge Alerts & Recurring Bills */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Potential Duplicate Charges */}
-        <div
-          id="duplicate-alerts-card"
-          className="glass-card rounded-2xl border border-rose-500/20 p-5"
-        >
-          <div className="mb-3 flex items-center justify-between gap-2">
+      {/* Duplicate Alerts & Recurring Bills */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="matte-card border-[#FF9F2E]/30 p-6">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-rose-400" />
-              <h3 className="text-sm font-semibold text-white">
-                Potential Duplicate Charges (24h)
+              <AlertTriangle className="h-4 w-4 text-[#FF9F2E]" />
+              <h3 className="font-display text-sm tracking-wider text-white">
+                DUPLICATE CHARGES (24H)
               </h3>
             </div>
-            <span className="font-money rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">
+            <span className="font-money rounded-full bg-[#FF9F2E] px-2.5 py-0.5 text-[10px] font-bold text-[#0B0B0C]">
               {duplicateAlerts.length}
             </span>
           </div>
 
           {duplicateAlerts.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-white/10 py-8 text-center text-xs text-slate-400">
-              No accidental duplicate charges detected (same merchant + exact amount within 24 hours).
+            <p className="rounded-2xl border border-dashed border-[#26262A] py-8 text-center text-xs text-[#8E8E93]">
+              No identical merchant charges found within 24 hours.
             </p>
           ) : (
             <div className="space-y-2.5">
               {duplicateAlerts.map((alert) => (
                 <div
                   key={alert.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/25 bg-rose-500/10 p-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF9F2E]/30 bg-[#0B0B0C] p-3.5 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-white">{alert.merchant}</p>
-                    <p className="mt-0.5 text-[11px] text-rose-200/80">
-                      {formatDisplayDate(alert.dateA)} &amp; {formatDisplayDate(alert.dateB)} (
-                      {alert.dayDiff === 0 ? 'same day' : '+1 day'}) ·{' '}
+                    <p className="font-bold text-white">{alert.merchant}</p>
+                    <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                      {formatDisplayDate(alert.dateA)} &amp; {formatDisplayDate(alert.dateB)} ·{' '}
                       {ACCOUNT_SOURCE_SHORT[alert.sourceB]}
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <span className="font-money font-bold text-rose-200">
+                    <span className="font-money font-bold text-[#FF9F2E]">
                       {formatINR(alert.amount)}
                     </span>
                     <button
                       type="button"
                       onClick={() => onExcludeDuplicateTxn(alert.txnIdB)}
-                      className="rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-[10px] font-semibold text-rose-100 transition hover:bg-rose-500/40"
+                      className="rounded-full bg-[#FF9F2E] px-3 py-1 text-[10px] font-bold text-[#0B0B0C]"
                     >
-                      Exclude Duplicate
+                      Exclude
                     </button>
                   </div>
                 </div>
@@ -467,23 +459,22 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           )}
         </div>
 
-        {/* Recurring Bills & Subscriptions */}
-        <div className="glass-card rounded-2xl p-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="matte-card p-6">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-[#22d3ee]" />
-              <h3 className="text-sm font-semibold text-white">
-                Recurring Bills &amp; Subscriptions
+              <CalendarClock className="h-4 w-4 text-[#A3F055]" />
+              <h3 className="font-display text-sm tracking-wider text-white">
+                RECURRING BILLS
               </h3>
             </div>
-            <span className="font-money rounded-full bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-300">
+            <span className="font-money rounded-full bg-[#A3F055] px-2.5 py-0.5 text-[10px] font-bold text-[#0B0B0C]">
               {recurringBills.length}
             </span>
           </div>
 
           {recurringBills.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-white/10 py-8 text-center text-xs text-slate-400">
-              Upload at least 2 months of statements to detect monthly recurring debits.
+            <p className="rounded-2xl border border-dashed border-[#26262A] py-8 text-center text-xs text-[#8E8E93]">
+              Upload 2+ months to spot monthly bills &amp; subscriptions.
             </p>
           ) : (
             <div className="max-h-[280px] space-y-2 overflow-y-auto pr-1">
@@ -492,13 +483,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 return (
                   <div
                     key={bill.merchant}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#222226] bg-[#0B0B0C] px-4 py-3 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-white">{bill.merchant}</p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                      <p className="truncate font-bold text-white">{bill.merchant}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-[#8E8E93]">
                         <span
-                          className={`rounded border px-1.5 py-0.2 font-medium ${catMeta.badgeClass}`}
+                          className={`rounded-full border px-2 py-0.2 font-semibold ${catMeta.badgeClass}`}
                         >
                           {bill.category}
                         </span>
@@ -507,9 +498,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                         <span>Next ~{formatDisplayDate(bill.nextExpectedDate)}</span>
                       </div>
                     </div>
-                    <span className="font-money shrink-0 font-bold text-cyan-300">
+                    <span className="font-money shrink-0 font-bold text-[#A3F055]">
                       {formatINR(bill.averageAmount, false)}
-                      <span className="text-[10px] font-normal text-slate-400">/mo</span>
+                      <span className="text-[10px] font-normal text-[#8E8E93]">/mo</span>
                     </span>
                   </div>
                 );

@@ -71,6 +71,7 @@ export interface RawTransaction {
   originalRowIndex: number;
   rawDateText?: string;
   categoryHint?: SpendingCategory;
+  capturedAt?: number; // epoch ms for ±2-minute auto-capture deduplication
 }
 
 export type TransactionStatus = 'expense' | 'income' | 'self-transfer';

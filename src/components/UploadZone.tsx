@@ -6,7 +6,6 @@ import {
   FileSpreadsheet,
   FileText,
   Loader2,
-  Sparkles,
   Trash2,
   UploadCloud,
   XCircle,
@@ -30,10 +29,10 @@ interface UploadZoneProps {
 }
 
 const SOURCE_BADGE_STYLES: Record<AccountSource, string> = {
-  bank: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-  phonepe: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-  slice: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-  other: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  bank: 'bg-[#A3F055]/12 text-[#A3F055] border-[#A3F055]/30',
+  phonepe: 'bg-[#FF9F2E]/12 text-[#FF9F2E] border-[#FF9F2E]/30',
+  slice: 'bg-white/10 text-white border-white/25',
+  other: 'bg-[#222226] text-[#C7C7CC] border-[#323238]',
 };
 
 export const UploadZone: React.FC<UploadZoneProps> = ({
@@ -58,27 +57,27 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
   };
 
   return (
-    <section className="glass-card rounded-2xl p-5 sm:p-6">
+    <section className="matte-card p-6">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-sm font-semibold text-white">Statement Import</h2>
-          <p className="text-xs text-slate-400">
-            Drop multiple CSV, XLSX, XLS, or text-based PDF statements from Indian Banks,
-            PhonePe, or Slice. Parsed 100% locally.
+          <h2 className="font-display text-lg text-white">STATEMENT IMPORT</h2>
+          <p className="text-xs text-[#8E8E93]">
+            Drop CSV, XLSX, XLS, or text-based PDF statements from Indian Banks, PhonePe, or
+            Slice. 100% local processing.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-[#8E8E93]">
             Tag as:
           </span>
           <button
             type="button"
             onClick={() => setUploadTag('auto')}
-            className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+            className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
               uploadTag === 'auto'
-                ? 'border-[#c084fc]/60 bg-[#a855f7]/25 text-white'
-                : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
+                ? 'border-white bg-white text-[#0B0B0C]'
+                : 'border-[#26262A] bg-[#1A1A1D] text-[#8E8E93] hover:text-white'
             }`}
           >
             Auto-Detect
@@ -88,10 +87,10 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
               key={src}
               type="button"
               onClick={() => setUploadTag(src)}
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                 uploadTag === src
-                  ? 'border-[#c084fc]/60 bg-[#a855f7]/25 text-white'
-                  : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
+                  ? 'border-white bg-white text-[#0B0B0C]'
+                  : 'border-[#26262A] bg-[#1A1A1D] text-[#8E8E93] hover:text-white'
               }`}
             >
               {ACCOUNT_SOURCE_LABELS[src]}
@@ -100,7 +99,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
         </div>
       </div>
 
-      {/* Glassmorphic Dropzone */}
+      {/* Dropzone */}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -127,12 +126,12 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
             triggerBrowse();
           }
         }}
-        className={`group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 text-center transition ${
-          files.length > 0 ? 'py-7' : 'py-12'
+        className={`flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed px-4 text-center transition ${
+          files.length > 0 ? 'py-8' : 'py-12'
         } ${
           isDragging
-            ? 'border-[#c084fc] bg-[#a855f7]/15 shadow-[inset_0_0_40px_rgba(168,85,247,0.2)]'
-            : 'border-white/15 bg-white/[0.025] hover:border-[#a855f7]/60 hover:bg-[#a855f7]/[0.07]'
+            ? 'border-[#A3F055] bg-[#A3F055]/[0.06]'
+            : 'border-[#2C2C32] bg-[#0B0B0C] hover:border-[#A3F055]/60'
         }`}
       >
         <input
@@ -144,7 +143,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
           onChange={(e) => handleFiles(e.target.files)}
         />
 
-        <div className="glow-violet mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#a855f7] to-[#6366f1] text-white transition group-hover:scale-105">
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#A3F055] text-[#0B0B0C]">
           {isParsing ? (
             <Loader2 className="h-5 w-5 animate-spin" />
           ) : (
@@ -152,15 +151,15 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
           )}
         </div>
 
-        <p className="text-sm font-semibold text-white">
+        <p className="text-sm font-bold text-white">
           {isParsing
-            ? 'Parsing statements locally in your browser…'
+            ? 'Parsing statements locally…'
             : isDragging
-              ? 'Release to sweep your statements'
+              ? 'Release to parse statements'
               : 'Drag & drop statements here, or click to browse'}
         </p>
-        <p className="mt-1 text-xs text-slate-400">
-          CSV, XLSX, XLS, PDF · HDFC, ICICI, SBI, Axis, Kotak, PhonePe, Slice &amp; more
+        <p className="mt-1 text-xs text-[#8E8E93]">
+          CSV, XLSX, XLS, PDF · HDFC, ICICI, SBI, Axis, Kotak, PhonePe, Slice
         </p>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
@@ -170,7 +169,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
               e.stopPropagation();
               triggerBrowse();
             }}
-            className="rounded-full bg-white px-4 py-2 text-xs font-bold text-[#3b0764] shadow-lg transition hover:bg-indigo-50"
+            className="rounded-full bg-white px-5 py-2 text-xs font-bold text-[#0B0B0C] transition hover:bg-[#A3F055]"
           >
             Select Files
           </button>
@@ -180,19 +179,18 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
               e.stopPropagation();
               onLoadSampleData();
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white transition hover:border-[#c084fc]/60 hover:bg-white/[0.1]"
+            className="rounded-full border border-[#2C2C32] bg-[#1A1A1D] px-5 py-2 text-xs font-semibold text-white transition hover:border-[#FF9F2E] hover:text-[#FF9F2E]"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#c084fc]" />
             Try Demo Desk
           </button>
         </div>
       </div>
 
-      {/* Loaded Files Grid */}
+      {/* Loaded Files */}
       {files.length > 0 && (
         <div className="mt-5 space-y-2.5">
-          <p className="text-xs font-semibold text-slate-300">
-            Loaded Statements ({files.length})
+          <p className="font-display text-xs tracking-wider text-[#8E8E93]">
+            LOADED STATEMENTS ({files.length})
           </p>
 
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -205,47 +203,39 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
               return (
                 <div
                   key={file.id}
-                  className={`flex flex-col justify-between gap-3 rounded-2xl border p-3.5 transition ${
+                  className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 ${
                     isError
-                      ? 'border-rose-500/35 bg-rose-500/10'
+                      ? 'border-[#FF9F2E]/50 bg-[#FF9F2E]/[0.08]'
                       : needsMap
-                        ? 'border-amber-500/40 bg-amber-500/10'
-                        : 'border-white/[0.08] bg-white/[0.03] hover:border-white/15'
+                        ? 'border-[#FF9F2E]/40 bg-[#FF9F2E]/[0.05]'
+                        : 'border-[#222226] bg-[#0B0B0C]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-2.5">
-                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05]">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1A1A1D]">
                         {isPdf ? (
-                          <FileText className="h-4 w-4 text-rose-400" />
+                          <FileText className="h-4 w-4 text-[#FF9F2E]" />
                         ) : (
-                          <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+                          <FileSpreadsheet className="h-4 w-4 text-[#A3F055]" />
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p
-                          className="truncate text-xs font-semibold text-white"
-                          title={file.name}
-                        >
+                        <p className="truncate text-xs font-bold text-white" title={file.name}>
                           {file.name}
                         </p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#8E8E93]">
                           <span className="uppercase">{file.fileType}</span>
                           <span>·</span>
                           <span>{formatFileSize(file.size)}</span>
                           {file.status === 'parsed' && (
                             <>
                               <span>·</span>
-                              <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                              <span className="inline-flex items-center gap-1 font-semibold text-[#A3F055]">
                                 <CheckCircle2 className="h-3 w-3" />
                                 {file.transactionCount} txns
                               </span>
                             </>
-                          )}
-                          {file.parseMethod === 'demo' && (
-                            <span className="rounded bg-[#a855f7]/25 px-1.5 py-0.2 text-[10px] font-semibold text-[#e9d5ff]">
-                              Sample
-                            </span>
                           )}
                         </div>
                       </div>
@@ -254,7 +244,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
                     <button
                       type="button"
                       onClick={() => onRemoveFile(file.id)}
-                      className="rounded-lg p-1 text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
+                      className="rounded-full p-1.5 text-[#8E8E93] hover:bg-[#1E1E22] hover:text-[#FF9F2E]"
                       title="Remove statement"
                       aria-label={`Remove ${file.name}`}
                     >
@@ -263,19 +253,19 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
                   </div>
 
                   {isError && file.errorMessage && (
-                    <p className="flex items-start gap-1.5 text-[11px] text-rose-300">
+                    <p className="flex items-start gap-1.5 text-[11px] text-[#FF9F2E]">
                       <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <span>{file.errorMessage}</span>
                     </p>
                   )}
                   {(needsMap || hasWarning) && (file.warningMessage || file.errorMessage) && (
-                    <p className="flex items-start gap-1.5 text-[11px] text-amber-300">
+                    <p className="flex items-start gap-1.5 text-[11px] text-[#FFB866]">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <span>{file.warningMessage ?? file.errorMessage}</span>
                     </p>
                   )}
 
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center justify-between gap-2">
                     <select
                       value={file.source}
                       onChange={(e) =>
@@ -285,7 +275,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
                       className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold outline-none ${SOURCE_BADGE_STYLES[file.source]}`}
                     >
                       {ACCOUNT_SOURCE_ORDER.map((src) => (
-                        <option key={src} value={src} className="bg-[#1b1826] text-white">
+                        <option key={src} value={src} className="bg-[#141416] text-white">
                           {ACCOUNT_SOURCE_LABELS[src]}
                         </option>
                       ))}
@@ -295,10 +285,10 @@ export const UploadZone: React.FC<UploadZoneProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenMapper(file.id)}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition ${
                           needsMap
-                            ? 'border-amber-400/60 bg-amber-500/25 text-amber-200 hover:bg-amber-500/40'
-                            : 'border-white/10 bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white'
+                            ? 'bg-[#FF9F2E] text-[#0B0B0C]'
+                            : 'border border-[#2C2C32] bg-[#1A1A1D] text-white hover:border-white'
                         }`}
                       >
                         <Columns3 className="h-3 w-3" />

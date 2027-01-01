@@ -20,44 +20,44 @@ export interface CategoryMeta {
 
 export const CATEGORY_META: Record<SpendingCategory, CategoryMeta> = {
   'Food & Dining': {
-    color: '#c084fc',
-    badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+    color: '#FF9F2E',
+    badgeClass: 'bg-[#FF9F2E]/12 text-[#FF9F2E] border-[#FF9F2E]/30',
   },
   'Travel & Fuel': {
-    color: '#22d3ee',
-    badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+    color: '#FFFFFF',
+    badgeClass: 'bg-white/10 text-white border-white/25',
   },
   Shopping: {
-    color: '#fb7185',
-    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    color: '#A3F055',
+    badgeClass: 'bg-[#A3F055]/12 text-[#A3F055] border-[#A3F055]/30',
   },
   'Bills & Recharge': {
-    color: '#f59e0b',
-    badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    color: '#E5E5EA',
+    badgeClass: 'bg-[#26262B] text-[#E5E5EA] border-[#3A3A42]',
   },
   Subscriptions: {
-    color: '#818cf8',
-    badgeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+    color: '#D4F59A',
+    badgeClass: 'bg-[#A3F055]/10 text-[#D4F59A] border-[#A3F055]/25',
   },
   'Rent & Housing': {
-    color: '#f472b6',
-    badgeClass: 'bg-pink-500/15 text-pink-300 border-pink-500/30',
+    color: '#FFB866',
+    badgeClass: 'bg-[#FF9F2E]/12 text-[#FFB866] border-[#FF9F2E]/25',
   },
   Investments: {
-    color: '#34d399',
-    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    color: '#A3F055',
+    badgeClass: 'bg-[#A3F055]/15 text-[#A3F055] border-[#A3F055]/35',
   },
   'Health & Fitness': {
-    color: '#2dd4bf',
-    badgeClass: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+    color: '#C7C7CC',
+    badgeClass: 'bg-white/[0.08] text-[#E5E5EA] border-white/20',
   },
   'Transfers to Friends': {
-    color: '#a78bfa',
-    badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+    color: '#FF9F2E',
+    badgeClass: 'bg-[#FF9F2E]/15 text-[#FF9F2E] border-[#FF9F2E]/35',
   },
   Other: {
-    color: '#94a3b8',
-    badgeClass: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
+    color: '#8E8E93',
+    badgeClass: 'bg-[#222226] text-[#AEAEB2] border-[#323238]',
   },
 };
 

@@ -1,35 +1,40 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  Plus,
-  Search,
-  Store,
-  User,
-  Users,
-  X,
-} from 'lucide-react';
+import { Plus, Search, Store, User, Users, X } from 'lucide-react';
 import type { PayeeSummary } from '../types';
-import { formatINR, formatINRCompact } from '../utils/formatters';
+import { formatINR } from '../utils/formatters';
+
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 >= 145;
+}
 
 interface PayeeAvatarProps {
   payee: Pick<PayeeSummary, 'name' | 'emoji' | 'initials' | 'gradientFrom' | 'gradientTo'>;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
 }
 
 export const PayeeAvatar: React.FC<PayeeAvatarProps> = ({ payee, size = 'md' }) => {
   const dims =
-    size === 'sm'
-      ? 'h-10 w-10 text-sm'
-      : size === 'lg'
-        ? 'h-14 w-14 text-xl'
-        : 'h-11 w-11 text-base';
+    size === 'xs'
+      ? 'h-8 w-8 text-[11px]'
+      : size === 'sm'
+        ? 'h-10 w-10 text-sm'
+        : size === 'lg'
+          ? 'h-14 w-14 text-xl'
+          : 'h-11 w-11 text-base';
+
+  const textDark = isLightHex(payee.gradientFrom);
 
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center rounded-full font-bold text-white shadow-lg ${dims}`}
+      className={`relative flex shrink-0 items-center justify-center rounded-full border border-black/15 font-extrabold ${dims}`}
       style={{
-        background: `linear-gradient(135deg, ${payee.gradientFrom}, ${payee.gradientTo})`,
-        boxShadow: `0 0 22px -6px ${payee.gradientFrom}99`,
+        backgroundColor: payee.gradientFrom,
+        color: textDark ? '#0B0B0C' : '#FFFFFF',
       }}
       aria-hidden="true"
     >
@@ -39,99 +44,6 @@ export const PayeeAvatar: React.FC<PayeeAvatarProps> = ({ payee, size = 'md' }) 
         <span className="tracking-tight">{payee.initials}</span>
       )}
     </div>
-  );
-};
-
-interface QuickPayeesRowProps {
-  payees: PayeeSummary[];
-  onSelectPayee: (key: string) => void;
-  onViewAll: () => void;
-  onQuickPay: () => void;
-}
-
-export const QuickPayeesRow: React.FC<QuickPayeesRowProps> = ({
-  payees,
-  onSelectPayee,
-  onViewAll,
-  onQuickPay,
-}) => {
-  const top6 = payees.slice(0, 6);
-
-  return (
-    <section className="glass-card rounded-2xl p-4 sm:p-5">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Users className="h-4 w-4 text-[#c084fc]" />
-          <h3 className="text-sm font-semibold text-white">Quick Payees &amp; Contacts</h3>
-          <span className="font-money rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-            {payees.length}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onQuickPay}
-            className="inline-flex items-center gap-1 rounded-full border border-purple-500/35 bg-purple-500/15 px-3 py-1 text-[11px] font-semibold text-purple-200 transition hover:bg-purple-500/30"
-          >
-            <Plus className="h-3 w-3" />
-            Log Pay
-          </button>
-          <button
-            type="button"
-            onClick={onViewAll}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#22d3ee] transition hover:text-white"
-          >
-            View All
-            <ArrowRight className="h-3 w-3" />
-          </button>
-        </div>
-      </div>
-
-      {top6.length === 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-white/10 px-4 py-5 text-xs text-slate-400">
-          <span>
-            Payee icon cards auto-generate here whenever you upload a statement or log a payment.
-          </span>
-          <button
-            type="button"
-            onClick={onQuickPay}
-            className="font-semibold text-[#c084fc] hover:text-white"
-          >
-            + Record your first payment →
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-          {top6.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => onSelectPayee(p.key)}
-              className="group flex flex-col items-center gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-3 py-3.5 text-center transition hover:-translate-y-0.5 hover:border-[#c084fc]/45 hover:bg-white/[0.06]"
-            >
-              <PayeeAvatar payee={p} size="md" />
-              <div className="w-full min-w-0">
-                <p className="truncate text-xs font-semibold text-white">{p.name}</p>
-                <p
-                  className={`font-money mt-0.5 text-[11px] font-bold ${
-                    p.netBalance > 0
-                      ? 'text-emerald-300'
-                      : p.netBalance < 0
-                        ? 'text-cyan-300'
-                        : 'text-slate-400'
-                  }`}
-                >
-                  {formatINRCompact(Math.abs(p.netBalance))}
-                </p>
-                <p className="text-[9px] font-medium uppercase tracking-wider text-slate-500">
-                  {p.balanceLabel}
-                </p>
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
-    </section>
   );
 };
 
@@ -203,172 +115,168 @@ export const PayeesView: React.FC<PayeesViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Toolbar */}
-      <div className="glass-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-white">
-              Contacts &amp; Merchant Directory ({payees.length})
-            </h2>
-            <p className="text-xs text-slate-400">
-              Auto-generated icon cards for every normalized person, UPI handle, or merchant.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onQuickAddPayment}
-            className="glow-violet inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#a855f7] to-[#6366f1] px-4 py-2 text-xs font-bold text-white transition hover:brightness-110"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Record Payment
-          </button>
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-3xl text-white">
+            PAYEES &amp; CONTACTS ({payees.length})
+          </h1>
+          <p className="text-xs text-[#8E8E93]">
+            Auto-generated icon cards for every normalized person, UPI handle, or merchant.
+          </p>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-white/[0.06] pt-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: 'All' },
-                { id: 'people', label: 'People' },
-                { id: 'merchants', label: 'Merchants' },
-                { id: 'gave', label: 'You Gave' },
-                { id: 'got', label: 'You Got' },
-                { id: 'settled', label: 'Settled' },
-              ] as { id: PayeeFilter; label: string }[]
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilter(f.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
-                  filter === f.id
-                    ? 'border-purple-500/45 bg-purple-500/20 text-purple-200'
-                    : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'
-                }`}
-              >
-                {f.id === 'people' && <User className="h-3 w-3" />}
-                {f.id === 'merchants' && <Store className="h-3 w-3" />}
-                <span>{f.label}</span>
-                <span className="font-money text-[10px] opacity-75">{counts[f.id]}</span>
-              </button>
-            ))}
-          </div>
+        <button
+          type="button"
+          onClick={onQuickAddPayment}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#A3F055] px-5 py-2.5 text-xs font-bold text-[#0B0B0C] transition hover:brightness-105"
+        >
+          <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+          Record Payment
+        </button>
+      </div>
 
-          {/* Search + Sort */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter payees…"
-                className="w-full rounded-full border border-white/10 bg-white/[0.04] py-1.5 pr-7 pl-8 text-xs text-white outline-none focus:border-[#a855f7]"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-white"
-                  aria-label="Clear payee filter"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as PayeeSort)}
-              aria-label="Sort payees"
-              className="rounded-full border border-white/10 bg-[#171422] px-3 py-1.5 text-[11px] font-semibold text-slate-200 outline-none focus:border-[#a855f7]"
+      {/* Filters & Search Bar */}
+      <div className="matte-card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: 'all', label: 'All' },
+              { id: 'people', label: 'People' },
+              { id: 'merchants', label: 'Merchants' },
+              { id: 'gave', label: 'You Gave' },
+              { id: 'got', label: 'You Got' },
+              { id: 'settled', label: 'Settled' },
+            ] as { id: PayeeFilter; label: string }[]
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilter(f.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                filter === f.id
+                  ? 'border-white bg-white text-[#0B0B0C]'
+                  : 'border-[#26262A] bg-[#1A1A1D] text-[#8E8E93] hover:text-white'
+              }`}
             >
-              <option value="volume">Highest Volume</option>
-              <option value="paid">Most Paid</option>
-              <option value="received">Most Received</option>
-              <option value="count">Most Frequent</option>
-              <option value="name">Name (A–Z)</option>
-            </select>
+              {f.id === 'people' && <User className="h-3 w-3" />}
+              {f.id === 'merchants' && <Store className="h-3 w-3" />}
+              <span>{f.label}</span>
+              <span className="font-money text-[10px] opacity-75">{counts[f.id]}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E93]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter payees…"
+              className="w-full rounded-full border border-[#26262A] bg-[#1A1A1D] py-1.5 pr-7 pl-8 text-xs text-white outline-none placeholder:text-[#8E8E93] focus:border-[#A3F055]"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#8E8E93] hover:text-white"
+                aria-label="Clear filter"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
           </div>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as PayeeSort)}
+            aria-label="Sort payees"
+            className="matte-pill rounded-full px-3.5 py-1.5 text-[11px] font-semibold text-white outline-none focus:border-[#A3F055]"
+          >
+            <option value="volume" className="bg-[#141416]">
+              Highest Volume
+            </option>
+            <option value="paid" className="bg-[#141416]">
+              Most Paid
+            </option>
+            <option value="received" className="bg-[#141416]">
+              Most Received
+            </option>
+            <option value="count" className="bg-[#141416]">
+              Most Frequent
+            </option>
+            <option value="name" className="bg-[#141416]">
+              Name (A–Z)
+            </option>
+          </select>
         </div>
       </div>
 
-      {/* Payee Icon Cards Grid */}
+      {/* Cards Grid */}
       {filtered.length === 0 ? (
-        <div className="glass-card flex flex-col items-center justify-center rounded-2xl px-6 py-16 text-center">
-          <Users className="mb-3 h-8 w-8 text-[#c084fc]/60" />
-          <h3 className="text-sm font-semibold text-white">No payees found</h3>
-          <p className="mt-1 max-w-sm text-xs text-slate-400">
+        <div className="matte-card flex flex-col items-center justify-center px-6 py-16 text-center">
+          <Users className="mb-3 h-8 w-8 text-[#8E8E93]" />
+          <h3 className="font-display text-lg text-white">NO PAYEES YET</h3>
+          <p className="mt-1 max-w-sm text-xs text-[#8E8E93]">
             {payees.length === 0
-              ? 'Upload statements or log a quick payment via Link Pay to automatically generate contact & merchant icon cards.'
-              : 'Try adjusting your payee search or filter pills.'}
+              ? 'Upload statements or log a quick payment via Link Pay to automatically generate payee icon cards.'
+              : 'Try adjusting your search or filter pills.'}
           </p>
         </div>
       ) : (
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((p) => (
             <button
               key={p.key}
               type="button"
               onClick={() => onSelectPayee(p.key)}
-              className="glass-card glass-card-hover flex flex-col justify-between gap-4 rounded-2xl p-4 text-left"
+              className="matte-card matte-card-hover flex flex-col justify-between gap-4 p-5 text-left"
             >
-              {/* Top row: avatar + name + txn badge */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-3">
                   <PayeeAvatar payee={p} size="md" />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">{p.name}</p>
-                    <p className="truncate text-[10px] text-slate-400">
+                    <p className="truncate text-sm font-bold text-white">{p.name}</p>
+                    <p className="truncate text-[11px] text-[#8E8E93]">
                       {p.upiId ?? p.category}
                     </p>
                   </div>
                 </div>
-                <span className="font-money shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                  {p.txnCount} txn{p.txnCount === 1 ? '' : 's'}
+                <span className="font-money shrink-0 rounded-full border border-[#26262A] bg-[#1A1A1D] px-2.5 py-0.5 text-[10px] font-semibold text-[#C7C7CC]">
+                  {p.txnCount} txns
                 </span>
               </div>
 
-              {/* Paid & Received */}
-              <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.06] bg-black/25 p-2.5 text-xs">
+              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#0B0B0C] p-3 text-xs">
                 <div>
-                  <p className="text-[10px] font-medium text-slate-400">Paid (Dr)</p>
-                  <p className="font-money mt-0.5 font-bold text-cyan-300">
+                  <p className="text-[10px] text-[#8E8E93]">Paid (Dr)</p>
+                  <p className="font-money mt-0.5 font-bold text-[#FF9F2E]">
                     {formatINR(p.totalPaid, false)}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[10px] font-medium text-slate-400">Received (Cr)</p>
-                  <p className="font-money mt-0.5 font-bold text-emerald-300">
+                  <p className="text-[10px] text-[#8E8E93]">Received (Cr)</p>
+                  <p className="font-money mt-0.5 font-bold text-[#A3F055]">
                     {formatINR(p.totalReceived, false)}
                   </p>
                 </div>
               </div>
 
-              {/* Net Balance Pill */}
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
+                  className={`inline-flex rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider ${
                     p.balanceLabel === 'You Got'
-                      ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+                      ? 'bg-[#A3F055] text-[#0B0B0C]'
                       : p.balanceLabel === 'You Gave'
-                        ? 'border-rose-500/35 bg-rose-500/15 text-rose-300'
-                        : 'border-white/15 bg-white/[0.06] text-slate-300'
+                        ? 'bg-[#FF9F2E] text-[#0B0B0C]'
+                        : 'bg-white text-[#0B0B0C]'
                   }`}
                 >
                   {p.balanceLabel}
                 </span>
-                <span
-                  className={`font-money text-xs font-bold ${
-                    p.balanceLabel === 'You Got'
-                      ? 'text-emerald-300'
-                      : p.balanceLabel === 'You Gave'
-                        ? 'text-rose-300'
-                        : 'text-slate-300'
-                  }`}
-                >
+                <span className="font-money text-sm font-bold text-white">
                   {p.balanceLabel === 'Settled'
                     ? '₹0'
                     : formatINR(Math.abs(p.netBalance), false)}

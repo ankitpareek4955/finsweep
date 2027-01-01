@@ -1,12 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardPaste,
+  Copy,
   ExternalLink,
   Info,
   QrCode,
+  Radio,
+  RefreshCw,
+  Settings,
   Smartphone,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import {
@@ -20,6 +26,11 @@ import {
 } from '../types';
 import { ALL_CATEGORIES, categorizeTransaction } from '../utils/categorizer';
 import { formatDisplayDate, formatINR, getLocalTodayIso } from '../utils/formatters';
+import {
+  getAutoCaptureStatus,
+  openNotificationAccessSettings,
+  type AutoCapturePermissionStatus,
+} from '../utils/autoCapture';
 import { SAMPLE_SMS_EXAMPLES, parseSmsNotification } from '../utils/smsParser';
 
 export interface NewLinkedPaymentInput {
@@ -64,11 +75,48 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
   const [pendingUpiConfirm, setPendingUpiConfirm] = useState<NewLinkedPaymentInput | null>(
     null,
   );
-  const [toast, setToast] = useState<{ payee: string; amount: number; type: 'debit' | 'credit' } | null>(
-    null,
-  );
+  const [toast, setToast] = useState<{
+    payee: string;
+    amount: number;
+    type: 'debit' | 'credit';
+  } | null>(null);
 
-  // Apply prefill when opened from a Payee Detail Drawer
+  const [autoStatus, setAutoStatus] = useState<AutoCapturePermissionStatus>({
+    isNative: false,
+    granted: false,
+  });
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+
+  const refreshAutoStatus = () => {
+    getAutoCaptureStatus().then(setAutoStatus).catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshAutoStatus();
+  }, []);
+
+  const webhookTemplate = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://your-finsweep-app.vercel.app';
+    return `${origin}/?autoLog=%ENCODED_NOTIFICATION%`;
+  }, []);
+
+  const handleCopyWebhook = () => {
+    navigator.clipboard?.writeText(webhookTemplate).catch(() => {});
+    setCopiedWebhook(true);
+    window.setTimeout(() => setCopiedWebhook(false), 1500);
+  };
+
+  const handleTestAutoLogUrl = () => {
+    const sample = encodeURIComponent(
+      'Debited Rs 450 from A/c XX1234 to Swiggy on 01/01/2027',
+    );
+    window.location.search = `?autoLog=${sample}`;
+  };
+
   useEffect(() => {
     if (!prefill) return;
     if (prefill.type) setType(prefill.type);
@@ -84,7 +132,6 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
     onClearPrefill();
   }, [prefill, onClearPrefill]);
 
-  // Auto-suggest category as user types payee name
   useEffect(() => {
     if (!categoryTouched && payeeName.trim().length >= 3) {
       setCategory(categorizeTransaction(payeeName));
@@ -92,7 +139,6 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
   }, [payeeName, categoryTouched]);
 
   const parsedSms = useMemo(() => parseSmsNotification(smsText), [smsText]);
-
   const numericAmount = Number(amount);
   const isValidForm =
     Number.isFinite(numericAmount) && numericAmount > 0 && payeeName.trim().length > 0;
@@ -182,69 +228,206 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Honesty / Browser Sandbox Banner */}
-      <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.05] px-4 py-3 text-xs">
-        <div className="flex items-start gap-2.5 text-cyan-100/90">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#22d3ee]" />
-          <p>
-            Logging directly into{' '}
-            <strong className="text-white">
-              {deskMode === 'real' ? 'Real Desk' : 'Demo Desk'}
-            </strong>
-            . Because web browsers cannot read PhonePe/Bank SMS in the background, use{' '}
-            <strong>Instant Entry</strong>, the <strong>UPI App Launcher</strong>, or the{' '}
-            <strong>SMS Paste Parser</strong> below.
-          </p>
-        </div>
+      <div>
+        <h1 className="font-display text-3xl text-white">LINK PAYMENT</h1>
+        <p className="text-xs text-[#8E8E93]">
+          Recording into{' '}
+          <strong className="text-white">
+            {deskMode === 'real' ? 'REAL DESK' : 'DEMO DESK'}
+          </strong>{' '}
+          — auto-creates or updates the payee icon card immediately.
+        </p>
       </div>
 
-      {/* Confirmation Toast */}
+      {/* Live Auto-Detect Status Pill (Native Android Listener vs. Browser Webhook / URL Auto-Log) */}
+      <div className="matte-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                autoStatus.isNative && autoStatus.granted
+                  ? 'bg-[#A3F055] text-[#0B0B0C]'
+                  : autoStatus.isNative
+                    ? 'bg-[#FF9F2E] text-[#0B0B0C]'
+                    : 'bg-[#1F1F23] text-[#A3F055]'
+              }`}
+            >
+              <Radio className="h-4 w-4" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-sm tracking-wider text-white">
+                  LIVE AUTO-DETECT STATUS
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                    autoStatus.isNative
+                      ? autoStatus.granted
+                        ? 'bg-[#A3F055] text-[#0B0B0C]'
+                        : 'bg-[#FF9F2E] text-[#0B0B0C]'
+                      : 'border border-[#A3F055]/40 bg-[#A3F055]/12 text-[#A3F055]'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      autoStatus.isNative && !autoStatus.granted
+                        ? 'bg-[#0B0B0C]'
+                        : autoStatus.isNative
+                          ? 'bg-[#0B0B0C]'
+                          : 'bg-[#A3F055]'
+                    }`}
+                  />
+                  {autoStatus.isNative
+                    ? autoStatus.granted
+                      ? 'Android Listener Active'
+                      : 'Permission Required'
+                    : 'Webhook / URL Auto-Log Ready'}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                {autoStatus.isNative
+                  ? autoStatus.granted
+                    ? 'Capturing PhonePe, GPay, Slice & Bank notifications straight into Real Desk.'
+                    : 'Enable Notification Access for FinSweep to detect real-time payments automatically.'
+                  : 'Running in browser — push notifications via ?autoLog=<encoded_text> using MacroDroid or Tasker.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {autoStatus.isNative ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openNotificationAccessSettings()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#A3F055] px-4 py-2 text-[11px] font-bold text-[#0B0B0C] hover:brightness-105"
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  Notification Access
+                </button>
+                <button
+                  type="button"
+                  onClick={refreshAutoStatus}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#2C2C32] bg-[#1A1A1D] text-white hover:border-white"
+                  title="Refresh listener status"
+                  aria-label="Refresh listener status"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setGuideOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#2C2C32] bg-[#1A1A1D] px-4 py-2 text-[11px] font-semibold text-white hover:border-[#A3F055]"
+              >
+                {guideOpen ? 'Hide Setup Guide' : 'MacroDroid / Tasker Guide'}
+                {guideOpen ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {!autoStatus.isNative && guideOpen && (
+          <div className="space-y-3 border-t border-[#222226] bg-[#0B0B0C] px-5 py-4 text-xs">
+            <p className="text-[#C7C7CC]">
+              Point MacroDroid, Tasker, or an iOS Shortcut to open this URL whenever a PhonePe,
+              GPay, Slice, or Bank SMS notification arrives:
+            </p>
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#26262A] bg-[#141416] px-3.5 py-2.5">
+              <code className="font-money min-w-0 flex-1 break-all text-[11px] text-[#A3F055]">
+                {webhookTemplate}
+              </code>
+              <button
+                type="button"
+                onClick={handleCopyWebhook}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 text-[10px] font-bold text-[#0B0B0C]"
+              >
+                {copiedWebhook ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                {copiedWebhook ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <ol className="list-decimal space-y-1 pl-5 text-[11px] text-[#8E8E93]">
+              <li>
+                Trigger: <strong className="text-white">Notification Received</strong> (PhonePe,
+                GPay, Slice, or Messages)
+              </li>
+              <li>
+                Action: <strong className="text-white">Open Website / URL</strong> using{' '}
+                <code className="text-[#FF9F2E]">?autoLog=[not_text]</code> (URL-encoded;{' '}
+                <code className="text-[#FF9F2E]">?sms=</code> also supported)
+              </li>
+              <li>
+                FinSweep decodes the text, saves it strictly into{' '}
+                <strong className="text-white">Real Desk</strong>, deduplicates within ±2
+                minutes, and cleans the URL automatically.
+              </li>
+            </ol>
+            <button
+              type="button"
+              onClick={handleTestAutoLogUrl}
+              className="rounded-full border border-[#A3F055]/40 bg-[#A3F055]/12 px-4 py-1.5 text-[11px] font-bold text-[#A3F055] hover:bg-[#A3F055]/20"
+            >
+              Test ?autoLog= Receiver Now (Logs ₹450 Swiggy to Real Desk)
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="matte-card flex items-start gap-2.5 px-5 py-3.5 text-xs text-[#8E8E93]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#A3F055]" />
+        <p>
+          Web browsers cannot read PhonePe/Bank SMS directly without a native app wrapper. Use{' '}
+          <strong className="text-white">Instant Entry</strong>, the{' '}
+          <strong className="text-white">UPI Deep-Link Launcher</strong>, or the{' '}
+          <strong className="text-white">SMS Paste Parser</strong> below.
+        </p>
+      </div>
+
       {toast && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs text-emerald-100">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#A3F055]/40 bg-[#A3F055]/12 px-5 py-3 text-xs text-white">
           <span className="inline-flex items-center gap-2 font-semibold">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 text-[#A3F055]" />
             Logged {toast.type === 'credit' ? 'Credit' : 'Debit'} of{' '}
             <span className="font-money">{formatINR(toast.amount)}</span> — {toast.payee}
           </span>
           <button
             type="button"
             onClick={() => onOpenPayee(toast.payee)}
-            className="rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-500/35"
+            className="rounded-full bg-[#A3F055] px-3.5 py-1 text-[11px] font-bold text-[#0B0B0C]"
           >
-            View Payee Card →
+            Open Payee Card →
           </button>
         </div>
       )}
 
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left: Instant Payment Entry Form */}
-        <form
-          onSubmit={handleSubmitForm}
-          className="glass-card space-y-4 rounded-2xl p-5 sm:p-6 lg:col-span-7"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="glow-violet flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#a855f7] to-[#6366f1] text-white">
-                <Zap className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="text-sm font-semibold text-white">Instant Payment Entry</h2>
-                <p className="text-[11px] text-slate-400">
-                  Immediately updates KPIs, charts &amp; auto-creates the payee icon card
-                </p>
-              </div>
+        {/* Left: Instant Payment Entry */}
+        <form onSubmit={handleSubmitForm} className="matte-card space-y-4 p-6 lg:col-span-7">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#A3F055] text-[#0B0B0C]">
+              <Zap className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="font-display text-lg text-white">INSTANT PAYMENT ENTRY</h2>
+              <p className="text-[11px] text-[#8E8E93]">
+                Saves locally in {deskMode === 'real' ? 'finsweep_real_*' : 'finsweep_demo_*'}
+              </p>
             </div>
           </div>
 
-          {/* Paid / Received Toggle */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.08] bg-black/30 p-1">
+          <div className="grid grid-cols-2 gap-2 rounded-full border border-[#26262A] bg-[#0B0B0C] p-1">
             <button
               type="button"
               onClick={() => setType('debit')}
-              className={`rounded-xl py-2 text-xs font-bold transition ${
+              className={`rounded-full py-2 text-xs font-bold transition ${
                 type === 'debit'
-                  ? 'border border-cyan-400/40 bg-cyan-500/20 text-cyan-200 shadow-[0_0_16px_-6px_rgba(34,211,238,0.6)]'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#FF9F2E] text-[#0B0B0C]'
+                  : 'text-[#8E8E93] hover:text-white'
               }`}
             >
               − Paid (Debit)
@@ -252,21 +435,21 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
             <button
               type="button"
               onClick={() => setType('credit')}
-              className={`rounded-xl py-2 text-xs font-bold transition ${
+              className={`rounded-full py-2 text-xs font-bold transition ${
                 type === 'credit'
-                  ? 'border border-emerald-400/40 bg-emerald-500/20 text-emerald-200 shadow-[0_0_16px_-6px_rgba(16,185,129,0.6)]'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#A3F055] text-[#0B0B0C]'
+                  : 'text-[#8E8E93] hover:text-white'
               }`}
             >
               + Received (Credit)
             </button>
           </div>
 
-          <div className="grid gap-3.5 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="lp-amount"
-                className="mb-1.5 block text-xs font-semibold text-slate-200"
+                className="mb-1.5 block text-xs font-semibold text-[#C7C7CC]"
               >
                 Amount (₹) *
               </label>
@@ -279,14 +462,14 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="450.00"
-                className="font-money w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm font-bold text-white outline-none focus:border-[#a855f7] focus:bg-white/[0.07]"
+                className="font-money w-full rounded-2xl border border-[#26262A] bg-[#0B0B0C] px-3.5 py-2.5 text-sm font-bold text-white outline-none focus:border-[#A3F055]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="lp-date"
-                className="mb-1.5 block text-xs font-semibold text-slate-200"
+                className="mb-1.5 block text-xs font-semibold text-[#C7C7CC]"
               >
                 Date
               </label>
@@ -295,14 +478,14 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="font-money w-full rounded-xl border border-white/10 bg-[#171422] px-3 py-2.5 text-xs text-white outline-none focus:border-[#a855f7]"
+                className="font-money w-full rounded-2xl border border-[#26262A] bg-[#0B0B0C] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#A3F055]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="lp-payee"
-                className="mb-1.5 block text-xs font-semibold text-slate-200"
+                className="mb-1.5 block text-xs font-semibold text-[#C7C7CC]"
               >
                 Payee Name / Merchant *
               </label>
@@ -314,7 +497,7 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
                 value={payeeName}
                 onChange={(e) => setPayeeName(e.target.value)}
                 placeholder="e.g. Zomato, Rahul Verma"
-                className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs text-white outline-none focus:border-[#a855f7] focus:bg-white/[0.07]"
+                className="w-full rounded-2xl border border-[#26262A] bg-[#0B0B0C] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#A3F055]"
               />
               <datalist id="finsweep-existing-payees">
                 {existingPayees.map((p) => (
@@ -326,9 +509,9 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
             <div>
               <label
                 htmlFor="lp-upi"
-                className="mb-1.5 block text-xs font-semibold text-slate-200"
+                className="mb-1.5 block text-xs font-semibold text-[#C7C7CC]"
               >
-                UPI ID (Optional, enables UPI launch)
+                UPI ID (Optional)
               </label>
               <input
                 id="lp-upi"
@@ -336,14 +519,14 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
                 value={upiId}
                 onChange={(e) => setUpiId(e.target.value)}
                 placeholder="e.g. rahul@okicici"
-                className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs text-white outline-none focus:border-[#22d3ee] focus:bg-white/[0.07]"
+                className="w-full rounded-2xl border border-[#26262A] bg-[#0B0B0C] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#A3F055]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="lp-source"
-                className="mb-1.5 block text-xs font-semibold text-slate-200"
+                className="mb-1.5 block text-xs font-semibold text-[#C7C7CC]"
               >
                 Source Account
               </label>
@@ -351,10 +534,10 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
                 id="lp-source"
                 value={source}
                 onChange={(e) => setSource(e.target.value as AccountSource)}
-                className="w-full rounded-xl border border-white/10 bg-[#171422] px-3 py-2.5 text-xs text-white outline-none focus:border-[#a855f7]"
+                className="w-full rounded-2xl border border-[#26262A] bg-[#0B0B0C] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#A3F055]"
               >
                 {ACCOUNT_SOURCE_ORDER.map((src) => (
-                  <option key={src} value={src}>
+                  <option key={src} value={src} className="bg-[#141416]">
                     {src === 'other' ? 'Cash / Other Wallet' : ACCOUNT_SOURCE_LABELS[src]}
                   </option>
                 ))}
@@ -364,7 +547,7 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
             <div>
               <label
                 htmlFor="lp-category"
-                className="mb-1.5 block text-xs font-semibold text-slate-200"
+                className="mb-1.5 block text-xs font-semibold text-[#C7C7CC]"
               >
                 Category
               </label>
@@ -375,10 +558,10 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
                   setCategory(e.target.value as SpendingCategory);
                   setCategoryTouched(true);
                 }}
-                className="w-full rounded-xl border border-white/10 bg-[#171422] px-3 py-2.5 text-xs text-white outline-none focus:border-[#a855f7]"
+                className="w-full rounded-2xl border border-[#26262A] bg-[#0B0B0C] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#A3F055]"
               >
                 {ALL_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
+                  <option key={cat} value={cat} className="bg-[#141416]">
                     {cat}
                   </option>
                 ))}
@@ -389,7 +572,7 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
           <div>
             <label
               htmlFor="lp-note"
-              className="mb-1.5 block text-xs font-semibold text-slate-200"
+              className="mb-1.5 block text-xs font-semibold text-[#C7C7CC]"
             >
               Note (Optional)
             </label>
@@ -399,7 +582,7 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Dinner split with friends"
-              className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white outline-none focus:border-[#a855f7]"
+              className="w-full rounded-2xl border border-[#26262A] bg-[#0B0B0C] px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#A3F055]"
             />
           </div>
 
@@ -407,9 +590,8 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
             <button
               type="submit"
               disabled={!isValidForm}
-              className="glow-violet inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#a855f7] to-[#6366f1] px-5 py-2.5 text-xs font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex-1 rounded-full bg-[#A3F055] px-5 py-3 text-xs font-bold text-[#0B0B0C] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Sparkles className="h-3.5 w-3.5" />
               Log Payment Locally
             </button>
 
@@ -417,8 +599,7 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
               type="button"
               disabled={!upiLink}
               onClick={handleLaunchUpi}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 text-xs font-bold text-cyan-200 transition hover:bg-cyan-500/30 disabled:cursor-not-allowed disabled:opacity-40"
-              title="Enter a valid UPI ID (with @) and Amount to launch PhonePe / GPay / Paytm"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#2C2C32] bg-white px-4 py-3 text-xs font-bold text-[#0B0B0C] transition hover:bg-[#FF9F2E] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Smartphone className="h-3.5 w-3.5" />
               Pay via UPI App &amp; Log
@@ -426,25 +607,24 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
             </button>
           </div>
 
-          {/* Pending UPI confirmation card */}
           {pendingUpiConfirm && (
-            <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3.5 text-xs">
-              <p className="font-semibold text-amber-200">
-                Did the UPI payment of {formatINR(pendingUpiConfirm.amount)} to{' '}
-                {pendingUpiConfirm.payeeName} succeed?
+            <div className="rounded-2xl border border-[#FF9F2E]/40 bg-[#FF9F2E]/10 p-4 text-xs">
+              <p className="font-semibold text-white">
+                Confirm payment of {formatINR(pendingUpiConfirm.amount)} to{' '}
+                {pendingUpiConfirm.payeeName}?
               </p>
-              <div className="mt-2.5 flex items-center gap-2">
+              <div className="mt-2.5 flex gap-2">
                 <button
                   type="button"
                   onClick={() => commitPayment(pendingUpiConfirm)}
-                  className="rounded-full bg-emerald-500 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-400"
+                  className="rounded-full bg-[#A3F055] px-4 py-1.5 text-[11px] font-bold text-[#0B0B0C]"
                 >
-                  Confirm &amp; Log Locally
+                  Confirm &amp; Log
                 </button>
                 <button
                   type="button"
                   onClick={() => setPendingUpiConfirm(null)}
-                  className="rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white"
+                  className="rounded-full border border-[#3A3A42] px-4 py-1.5 text-[11px] font-semibold text-[#C7C7CC]"
                 >
                   Cancel
                 </button>
@@ -453,20 +633,17 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
           )}
         </form>
 
-        {/* Right Stack: UPI Deep-Link Preview + Smart SMS Paste Parser */}
+        {/* Right: SMS Paste Parser + UPI Deep-Link */}
         <div className="space-y-5 lg:col-span-5">
-          {/* Smart SMS / Notification Paste Parser */}
-          <div className="glass-card space-y-3.5 rounded-2xl p-5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-[#22d3ee]">
+          <div className="matte-card space-y-4 p-6">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF9F2E] text-[#0B0B0C]">
                 <ClipboardPaste className="h-4 w-4" />
               </span>
               <div>
-                <h3 className="text-sm font-semibold text-white">
-                  Smart SMS / Alert Parser
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  Paste any bank, PhonePe, or Slice alert to extract fields in 1 click
+                <h3 className="font-display text-lg text-white">SMS / ALERT PARSER</h3>
+                <p className="text-[11px] text-[#8E8E93]">
+                  Auto-extract Amount, Type, Payee &amp; Date
                 </p>
               </div>
             </div>
@@ -475,107 +652,97 @@ export const LinkPayView: React.FC<LinkPayViewProps> = ({
               rows={3}
               value={smsText}
               onChange={(e) => setSmsText(e.target.value)}
-              placeholder='Paste SMS e.g. "Debited Rs 450 from A/c XX1234 to VPA zomato@ybl"'
-              className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs text-white outline-none transition placeholder:text-slate-500 focus:border-[#22d3ee]/70 focus:bg-white/[0.07]"
+              placeholder='Paste e.g. "Debited Rs 450 from A/c XX1234 to VPA zomato@ybl"'
+              className="w-full resize-none rounded-2xl border border-[#26262A] bg-[#0B0B0C] p-3.5 text-xs text-white outline-none placeholder:text-[#5C5C64] focus:border-[#FF9F2E]"
             />
 
-            {/* Quick sample SMS chips */}
             <div className="flex flex-wrap gap-1.5">
               {SAMPLE_SMS_EXAMPLES.map((ex) => (
                 <button
                   key={ex.label}
                   type="button"
                   onClick={() => setSmsText(ex.text)}
-                  className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-medium text-slate-300 transition hover:border-[#22d3ee]/40 hover:text-white"
+                  className="rounded-full border border-[#26262A] bg-[#1A1A1D] px-3 py-1 text-[10px] font-semibold text-[#C7C7CC] hover:border-white hover:text-white"
                 >
                   {ex.label}
                 </button>
               ))}
             </div>
 
-            {/* Live Parsed Preview */}
             {parsedSms ? (
-              <div className="space-y-3 rounded-xl border border-[#22d3ee]/30 bg-cyan-500/[0.07] p-3.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-3 rounded-2xl border border-[#2E2E35] bg-[#0B0B0C] p-4 text-xs">
+                <div className="flex items-center justify-between">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                       parsedSms.type === 'credit'
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'bg-rose-500/20 text-rose-300'
+                        ? 'bg-[#A3F055] text-[#0B0B0C]'
+                        : 'bg-[#FF9F2E] text-[#0B0B0C]'
                     }`}
                   >
                     {parsedSms.type === 'credit' ? 'Credit' : 'Debit'}
                   </span>
-                  <span className="font-money text-base font-bold text-white">
+                  <span className="font-money text-lg font-bold text-white">
                     {formatINR(parsedSms.amount)}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-[#8E8E93]">
                   <div>
-                    <span className="text-slate-500">Payee:</span>{' '}
-                    <strong className="text-white">{parsedSms.payeeName}</strong>
+                    Payee: <strong className="text-white">{parsedSms.payeeName}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-500">Date:</span>{' '}
+                    Date:{' '}
                     <strong className="font-money text-white">
                       {formatDisplayDate(parsedSms.date)}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-slate-500">Source:</span>{' '}
+                    Source:{' '}
                     <strong className="text-white">
                       {ACCOUNT_SOURCE_LABELS[parsedSms.source]}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-slate-500">Category:</span>{' '}
-                    <strong className="text-white">{parsedSms.category}</strong>
+                    Cat: <strong className="text-white">{parsedSms.category}</strong>
                   </div>
-                  {parsedSms.upiId && (
-                    <div className="col-span-2 truncate">
-                      <span className="text-slate-500">UPI:</span>{' '}
-                      <strong className="text-cyan-300">{parsedSms.upiId}</strong>
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={handleLogSmsDirectly}
-                    className="glow-violet flex-1 rounded-full bg-gradient-to-r from-[#a855f7] to-[#6366f1] py-2 text-[11px] font-bold text-white hover:brightness-110"
+                    className="flex-1 rounded-full bg-[#A3F055] py-2 text-[11px] font-bold text-[#0B0B0C]"
                   >
                     Add in 1 Click
                   </button>
                   <button
                     type="button"
                     onClick={handleApplySmsToForm}
-                    className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-2 text-[11px] font-semibold text-white hover:bg-white/[0.1]"
+                    className="rounded-full border border-[#2C2C32] bg-[#1A1A1D] px-3.5 py-2 text-[11px] font-semibold text-white"
                   >
                     Edit
                   </button>
                 </div>
               </div>
             ) : smsText.trim().length > 0 ? (
-              <p className="text-[11px] text-amber-300">
-                Could not detect an amount yet. Include e.g. &ldquo;Rs 450&rdquo; or &ldquo;₹1,200&rdquo;.
+              <p className="text-[11px] text-[#FF9F2E]">
+                Include an amount like &ldquo;Rs 450&rdquo; or &ldquo;₹1,200&rdquo;.
               </p>
             ) : null}
           </div>
 
-          {/* UPI Deep-Link Card */}
-          <div className="glass-card rounded-2xl p-5">
+          <div className="matte-card p-6">
             <div className="mb-2 flex items-center gap-2">
-              <QrCode className="h-4 w-4 text-[#c084fc]" />
-              <h3 className="text-sm font-semibold text-white">UPI Deep-Link URI</h3>
+              <QrCode className="h-4 w-4 text-white" />
+              <h3 className="font-display text-sm tracking-wider text-white">
+                UPI DEEP-LINK URI
+              </h3>
             </div>
-            <p className="text-[11px] text-slate-400">
-              Standard <code className="text-cyan-300">upi://pay</code> launcher works on mobile
-              devices with PhonePe, GPay, Paytm, or Slice installed.
+            <p className="text-[11px] text-[#8E8E93]">
+              Opens PhonePe, GPay, Paytm, or Slice directly on mobile devices.
             </p>
-            <div className="mt-3 rounded-xl border border-white/[0.08] bg-black/35 p-3">
-              <code className="font-money block break-all text-[11px] text-purple-200">
+            <div className="mt-3 rounded-2xl border border-[#222226] bg-[#0B0B0C] p-3.5">
+              <code className="font-money block break-all text-[11px] text-[#A3F055]">
                 {upiLink || 'upi://pay?pa=<upiId>&pn=<name>&am=<amount>&cu=INR'}
               </code>
             </div>

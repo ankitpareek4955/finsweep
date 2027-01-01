@@ -9,16 +9,14 @@ import { categorizeTransaction, extractMerchantName } from './categorizer';
 import { roundCurrency } from './formatters';
 
 const AVATAR_GRADIENTS: [string, string][] = [
-  ['#a855f7', '#6366f1'], // violet -> indigo
-  ['#06b6d4', '#3b82f6'], // cyan -> blue
-  ['#ec4899', '#8b5cf6'], // pink -> violet
-  ['#10b981', '#14b8a6'], // emerald -> teal
-  ['#f97316', '#fb7185'], // orange -> coral
-  ['#8b5cf6', '#22d3ee'], // purple -> cyan
-  ['#f59e0b', '#ef4444'], // amber -> red
-  ['#6366f1', '#ec4899'], // indigo -> pink
-  ['#14b8a6', '#06b6d4'], // teal -> cyan
-  ['#c084fc', '#4f46e5'], // lavender -> indigo
+  ['#A3F055', '#7CD631'], // matte lime
+  ['#FF9F2E', '#E88416'], // warm orange
+  ['#FFFFFF', '#D4D4D8'], // pure white
+  ['#2B2B30', '#1B1B1F'], // elevated charcoal
+  ['#C4F58C', '#8EE342'], // bright lime
+  ['#FFB454', '#FF8811'], // amber orange
+  ['#3A3A42', '#232328'], // slate charcoal
+  ['#E5E5EA', '#AEAEB2'], // silver white
 ];
 
 const BRAND_EMOJIS: { pattern: RegExp; emoji: string }[] = [

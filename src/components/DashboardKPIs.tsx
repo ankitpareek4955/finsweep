@@ -23,85 +23,85 @@ export const DashboardKPIs: React.FC<DashboardKPIsProps> = ({
       : null;
 
   return (
-    <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-      <div className="glass-card glass-card-hover rounded-2xl p-4">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-xs font-medium text-slate-400">
-            Total Credit (Inflow)
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="matte-card matte-card-hover p-5">
+        <div className="flex items-center justify-between">
+          <span className="font-display text-xs tracking-wider text-[#8E8E93]">
+            TOTAL CREDIT
           </span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/20 text-purple-300">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#A3F055] text-[#0B0B0C]">
             <ArrowDownRight className="h-4 w-4" />
           </span>
         </div>
-        <p className="font-money mt-2.5 text-xl font-bold tracking-tight text-white">
-          {formatINR(stats.totalCredit)}
+        <p className="font-money mt-3 text-2xl font-bold text-white">
+          {formatINR(stats.totalCredit, false)}
         </p>
-        <p className="mt-1.5 text-[11px] text-slate-400">
+        <p className="mt-1 text-[11px] text-[#8E8E93]">
           {excludeSelfTransfers && stats.excludedCredit > 0
-            ? `True inflow · Raw: ${formatINRCompact(stats.rawTotalCredit)}`
+            ? `Raw: ${formatINRCompact(stats.rawTotalCredit)}`
             : excludeSelfTransfers
               ? 'True inflow'
-              : 'Raw statement inflow'}
+              : 'Raw inflow'}
         </p>
       </div>
 
-      <div className="glass-card glass-card-hover rounded-2xl p-4">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-xs font-medium text-slate-400">
-            Total Debit (Outflow)
+      <div className="matte-card matte-card-hover p-5">
+        <div className="flex items-center justify-between">
+          <span className="font-display text-xs tracking-wider text-[#8E8E93]">
+            TOTAL DEBIT
           </span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-300">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FF9F2E] text-[#0B0B0C]">
             <ArrowUpRight className="h-4 w-4" />
           </span>
         </div>
-        <p className="font-money mt-2.5 text-xl font-bold tracking-tight text-white">
-          {formatINR(stats.totalDebit)}
+        <p className="font-money mt-3 text-2xl font-bold text-white">
+          {formatINR(stats.totalDebit, false)}
         </p>
-        <p className="mt-1.5 text-[11px] text-slate-400">
+        <p className="mt-1 text-[11px] text-[#8E8E93]">
           {excludeSelfTransfers && stats.excludedDebit > 0
-            ? `True expense · Raw: ${formatINRCompact(stats.rawTotalDebit)}`
+            ? `Raw: ${formatINRCompact(stats.rawTotalDebit)}`
             : excludeSelfTransfers
-              ? 'True outflow'
-              : 'Raw statement outflow'}
+              ? 'True expense'
+              : 'Raw outflow'}
         </p>
       </div>
 
-      <div className="glass-card glass-card-hover rounded-2xl p-4">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-xs font-medium text-slate-400">
-            Net Cash Flow
+      <div className="matte-card matte-card-hover p-5">
+        <div className="flex items-center justify-between">
+          <span className="font-display text-xs tracking-wider text-[#8E8E93]">
+            NET CASH FLOW
           </span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#0B0B0C]">
             <Wallet className="h-4 w-4" />
           </span>
         </div>
         <p
-          className={`font-money mt-2.5 text-xl font-bold tracking-tight ${
-            stats.netCashFlow >= 0 ? 'text-emerald-300' : 'text-rose-300'
+          className={`font-money mt-3 text-2xl font-bold ${
+            stats.netCashFlow >= 0 ? 'text-[#A3F055]' : 'text-[#FF9F2E]'
           }`}
         >
-          {formatINRSigned(stats.netCashFlow)}
+          {formatINRSigned(stats.netCashFlow, false)}
         </p>
-        <p className="mt-1.5 text-[11px] text-slate-400">
+        <p className="mt-1 text-[11px] text-[#8E8E93]">
           {savingsRate !== null
-            ? `${savingsRate}% savings rate · ${stats.activeTransactionCount} txns`
+            ? `${savingsRate}% saved · ${stats.activeTransactionCount} txns`
             : `${stats.activeTransactionCount} counted txns`}
         </p>
       </div>
 
-      <div className="glass-card glass-card-hover rounded-2xl border border-[#a855f7]/25 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-xs font-medium text-purple-200">
-            {excludeSelfTransfers ? 'Excluded Self-Transfers' : 'Flagged Self-Transfers'}
+      <div className="matte-card matte-card-hover p-5">
+        <div className="flex items-center justify-between">
+          <span className="font-display text-xs tracking-wider text-[#8E8E93]">
+            {excludeSelfTransfers ? 'EXCL. TRANSFERS' : 'FLAGGED TRANSFERS'}
           </span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#a855f7]/25 text-[#d8b4fe]">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1F1F23] text-[#FF9F2E]">
             <ArrowLeftRight className="h-4 w-4" />
           </span>
         </div>
-        <p className="font-money mt-2.5 text-xl font-bold tracking-tight text-[#e9d5ff]">
-          {formatINR(stats.excludedTotal)}
+        <p className="font-money mt-3 text-2xl font-bold text-[#FF9F2E]">
+          {formatINR(stats.excludedTotal, false)}
         </p>
-        <p className="font-money mt-1.5 text-[11px] text-purple-200/75">
+        <p className="font-money mt-1 text-[11px] text-[#8E8E93]">
           {stats.excludedCount} txns · {stats.mirrorPairCount} mirror pairs
         </p>
       </div>
