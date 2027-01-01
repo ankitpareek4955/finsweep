@@ -31,6 +31,7 @@ function parseDateSafe(val: unknown): string | null {
   const m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s*['’]?\s*(\d{2,4})$/);
   if (m) {
     const [, day, mon, yr] = m;
+    if (!day || !mon || !yr) return null;
     const fullYear = yr.length === 2 ? 2000 + Number(yr) : Number(yr);
     const d = new Date(`${day} ${mon} ${fullYear}`);
     if (!Number.isNaN(d.getTime())) {
